@@ -1,0 +1,142 @@
+.item-editor {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.item-editor label {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  font-weight: 500;
+  font-size: 13px;
+  color: #3e4961;
+}
+.item-editor label b,
+.item-editor .ie-remove {
+  color: #bf3232;
+}
+.item-editor :is(input:not([type='checkbox']), select, textarea) {
+  width: 100%;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 400;
+}
+.item-editor textarea {
+  min-height: 64px;
+  resize: vertical;
+}
+.ie-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.ie-duo {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ie-scores {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.item-editor details {
+  border-top: 1px solid #e5e9f1;
+  min-width: 0;
+}
+.item-editor details + details {
+  margin-top: -8px;
+}
+.item-editor summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 0 5px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.item-editor summary::-webkit-details-marker {
+  display: none;
+}
+.item-editor summary svg {
+  color: #778196;
+  width: 16px;
+  height: 16px;
+}
+.item-editor details[open] summary svg {
+  transform: rotate(90deg);
+}
+.item-editor summary small {
+  margin-left: auto;
+  color: #64738b;
+  font-size: 12px;
+  font-weight: 400;
+}
+.ie-body {
+  padding: 12px 0;
+  display: grid;
+  gap: 12px;
+}
+.ie-body > button {
+  justify-self: start;
+}
+.item-editor .ie-private {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ie-private input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: #365fe7;
+}
+.ie-link,
+.ie-footer,
+.ie-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ie-chips button {
+  min-height: 26px;
+  height: auto;
+  padding: 4px 8px;
+  font-size: 12px;
+  background: #eef3ff;
+  color: #3458b6;
+  border: none;
+  overflow-wrap: anywhere;
+}
+.item-editor .ie-link select {
+  width: auto;
+}
+.ie-link .ie-target {
+  flex: 1;
+}
+.ie-link button {
+  padding: 0 9px;
+}
+.ie-footer {
+  position: sticky;
+  bottom: 0;
+  background: white;
+  padding: 14px 0 2px;
+  border-top: 1px solid #e5e9f1;
+  justify-content: flex-end;
+}
+.ie-footer [role='alert'] {
+  flex-basis: 100%;
+}
+.ie-remove {
+  margin-right: auto;
+}
+@media (max-width: 650px) {
+  .ie-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .item-editor .ie-link .ie-target {
+    flex: 1 1 75%;
+  }
+  .item-editor .ie-link select:not(.ie-target) {
+    flex: 1 1 40%;
+  }
+}

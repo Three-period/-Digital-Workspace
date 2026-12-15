@@ -1,0 +1,165 @@
+.assets-page {
+  max-width: 1180px;
+  min-width: 0;
+}
+.assets-page .row {
+  flex-wrap: wrap;
+}
+.assets-page h1,
+.assets-page h2,
+.assets-page p {
+  margin: 0;
+}
+.assets-page h2 {
+  font-size: 17px;
+  font-weight: 650;
+}
+.asset-tabs {
+  display: flex;
+  gap: 24px;
+  border-bottom: 1px solid #e1e6ef;
+  overflow: auto;
+}
+.asset-tabs button,
+.asset-groups button,
+.asset-line button {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #546077;
+}
+.asset-tabs button {
+  padding: 0 2px;
+  height: 42px;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+}
+.asset-tabs button[aria-pressed='true'] {
+  color: #365fe7;
+  border-color: #365fe7;
+  font-weight: 600;
+}
+.asset-dict {
+  display: grid;
+  grid-template-columns: 178px minmax(0, 1fr);
+  min-height: 360px;
+}
+.asset-groups {
+  display: flex;
+  flex-direction: column;
+  padding: 16px 12px;
+  gap: 4px;
+  border-right: 1px solid #edf0f6;
+}
+.asset-groups button {
+  justify-content: flex-start;
+  padding: 0 16px;
+}
+.asset-groups button[aria-pressed='true'] {
+  color: #365fe7;
+  background: #eff4ff;
+  font-weight: 600;
+}
+.asset-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  min-width: 0;
+  line-height: 1.6;
+}
+.asset-section .row strong {
+  color: #365fe7;
+  margin-left: auto;
+}
+.asset-section form input {
+  flex: 1;
+  min-width: 120px;
+  max-width: 360px;
+}
+.asset-section select {
+  width: auto;
+  max-width: 100%;
+}
+.asset-section .asset-line {
+  margin-top: -8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid #eef1f5;
+  padding: 6px 0 12px;
+}
+.asset-line strong {
+  flex: 1;
+  font-weight: 500;
+  min-width: 80px;
+  overflow-wrap: anywhere;
+}
+.asset-line button {
+  min-height: 32px;
+  padding: 0 8px;
+}
+.asset-empty {
+  margin: auto;
+  text-align: center;
+  color: #73819c;
+  padding: 30px 0;
+}
+.asset-empty p {
+  margin: 12px 0;
+}
+.asset-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.asset-fields label {
+  display: grid;
+  gap: 6px;
+  color: #52617a;
+  flex: 1;
+  min-width: 120px;
+  max-width: 220px;
+  font-size: 13px;
+}
+.asset-fields input {
+  width: 100%;
+  color: #172846;
+  min-width: 0;
+}
+.asset-preview {
+  overflow: auto;
+  max-height: 280px;
+  padding-top: 8px;
+}
+.asset-preview .asset-line {
+  margin: 0;
+  padding: 10px 0;
+}
+@media (max-width: 750px) {
+  .asset-dict {
+    display: flex;
+    flex-direction: column;
+  }
+  .asset-groups {
+    flex-direction: row;
+    overflow: auto;
+    border: 0;
+    border-bottom: 1px solid #edf0f6;
+    padding: 10px;
+  }
+  .asset-groups button {
+    white-space: nowrap;
+    padding: 0 10px;
+  }
+  .asset-section {
+    padding: 16px;
+  }
+  .asset-line {
+    gap: 4px;
+  }
+  .asset-tabs {
+    gap: 18px;
+  }
+}

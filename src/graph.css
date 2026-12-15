@@ -1,0 +1,121 @@
+.demand-graph {
+  overflow: hidden;
+}
+.graph-bar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 14px 18px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid #e5eaf2;
+}
+.graph-bar strong {
+  margin-right: auto;
+}
+.graph-bar select {
+  width: auto;
+  max-width: min(100%, 210px);
+}
+.graph-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 255px;
+}
+.graph-chart {
+  height: clamp(420px, 58vh, 720px);
+  background: #f8faff;
+}
+.graph-chart .react-flow__node-default {
+  border: 1px solid #ced8e9;
+  border-radius: 10px;
+  padding: 12px 14px;
+  text-align: left;
+  box-shadow: 0 3px 6px #1e293b08;
+}
+.graph-chart .react-flow__node.selected {
+  border-color: #365fe7;
+  box-shadow: 0 0 0 3px #365fe71a;
+}
+.graph-chart .react-flow__node small {
+  display: block;
+  font-size: 12px;
+  color: #657287;
+}
+.graph-chart .react-flow__node strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 14px;
+  margin-top: 4px;
+  color: #1e293b;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.graph-chart .react-flow__handle {
+  background: #afbdd4;
+}
+.graph-chart .react-flow__controls-button {
+  min-height: 26px;
+  border-radius: 0;
+}
+.graph-info {
+  padding: 18px;
+  overflow: auto;
+  max-height: clamp(420px, 58vh, 720px);
+  border-left: 1px solid #e5eaf2;
+  overflow-wrap: anywhere;
+}
+.graph-info > strong {
+  display: block;
+  margin-bottom: 12px;
+}
+.graph-pair {
+  position: relative;
+  padding: 14px 0;
+  border-top: 1px solid #e5eaf2;
+  margin-top: 10px;
+}
+.graph-pair span {
+  position: absolute;
+  right: 0;
+  top: 16px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.graph-pair button {
+  display: block;
+  padding: 0;
+  border: 0;
+  text-align: left;
+  width: calc(100% - 34px);
+  border-radius: 0;
+  height: auto;
+  min-height: 0;
+  background: none;
+  white-space: normal;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.graph-pair button:hover {
+  color: #365fe7;
+}
+.graph-pair small {
+  display: block;
+  margin: 4px 0;
+}
+.graph-pair p {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+}
+@media (max-width: 860px) {
+  .graph-body {
+    grid-template-columns: 1fr;
+  }
+  .graph-info {
+    max-height: 240px;
+    border-left: 0;
+    border-top: 1px solid #e5eaf2;
+  }
+}
