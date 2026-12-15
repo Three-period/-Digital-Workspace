@@ -1,0 +1,105 @@
+.demand-plan {
+  overflow: hidden;
+}
+.plan-head,
+.plan-cycle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 18px 20px;
+}
+.plan-head {
+  justify-content: space-between;
+}
+.plan-cycle {
+  border-top: 1px solid #ebeff5;
+  background: #f8faff;
+  padding-block: 14px;
+}
+.plan-cycle svg,
+.plan-head svg {
+  color: #365fe7;
+}
+.plan-cycle input {
+  width: 155px;
+  max-width: 100%;
+}
+.plan-cycle input[type='number'] {
+  width: 112px;
+}
+.plan-cycle small {
+  flex: 1;
+  min-width: 160px;
+}
+.plan-scroll {
+  overflow: auto;
+}
+.plan-scroll table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 740px;
+}
+.plan-scroll :is(td, th) {
+  padding: 12px 16px;
+  text-align: left;
+  border-top: 1px solid #ebeff5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.plan-scroll th {
+  font-size: 13px;
+  color: #64748b;
+  font-weight: 500;
+}
+.plan-scroll td:nth-child(2) {
+  width: 29%;
+}
+.plan-scroll td:nth-child(5) {
+  width: 24%;
+  font-size: 13px;
+}
+.plan-scroll td:nth-child(6) {
+  width: 16%;
+  font-size: 13px;
+}
+.plan-scroll td:first-child {
+  text-align: center;
+  color: #365fe7;
+  font-weight: 600;
+}
+.plan-scroll td:last-child {
+  color: #94a3b8;
+  padding-left: 0;
+}
+.plan-scroll tr.is-picked {
+  background: #f2f8ff;
+}
+.plan-scroll tbody tr {
+  cursor: pointer;
+}
+.plan-scroll tbody tr:hover {
+  background: #f5f7fc;
+}
+.plan-scroll .plan-name {
+  display: block;
+  background: none;
+  border: none;
+  text-align: left;
+  padding: 0;
+  height: auto;
+  min-height: 0;
+  white-space: normal;
+  font-weight: 500;
+  color: inherit;
+  margin-bottom: 4px;
+}
+.plan-scroll .plan-name:hover {
+  color: #365fe7;
+}
+.plan-picked {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #14745b;
+}

@@ -1,0 +1,90 @@
+.transfer .row,
+.transfer-link {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.transfer a,
+.transfer .upload,
+.transfer header,
+.transfer-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.transfer svg {
+  width: 16px;
+  height: 16px;
+}
+.transfer a,
+.transfer .upload {
+  color: #245cd6;
+  text-decoration: none;
+  cursor: pointer;
+  position: relative;
+}
+.transfer .upload input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.transfer .upload:focus-within {
+  outline: 2px solid #245cd6;
+}
+.transfer section + section {
+  border-top: 1px solid #e3e8f1;
+  padding-top: 18px;
+}
+.transfer summary {
+  cursor: pointer;
+  color: #53647e;
+}
+.transfer label {
+  display: block;
+  margin-top: 8px;
+}
+.transfer textarea,
+.transfer input:not([type='checkbox']),
+.transfer select {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+}
+.transfer input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+}
+.transfer article {
+  border: 1px solid #dbe4ef;
+  border-radius: 10px;
+  padding: 16px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.transfer header {
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+.transfer header span {
+  margin-left: auto;
+  color: #245cd6;
+}
+.transfer small {
+  color: #866116;
+}
+.transfer-fields,
+.transfer-scores {
+  display: grid;
+  gap: 8px 12px;
+  margin-top: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.transfer-scores {
+  grid-template-columns: repeat(auto-fit, minmax(86px, 1fr));
+}
+@media (max-width: 560px) {
+  .transfer-fields {
+    grid-template-columns: 1fr;
+  }
+}
