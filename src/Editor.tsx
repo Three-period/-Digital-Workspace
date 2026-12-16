@@ -15,6 +15,12 @@ import {
 import { nextId, priority, score, stamp, validate } from './core'
 import './editor.css'
 
+function toLocal(value: string) {
+  if (!value) return ''
+  const d = new Date(value)
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+}
+
 type EditorProps = Props & { product?: string; id?: string; close: () => void }
 
 const linkRoles: Partial<Record<Relation['type'], string[]>> = {
@@ -186,6 +192,30 @@ export default function Editor({ data, id, product, save, close }: EditorProps) 
         {select('level', '需求层级', levels)}
         {select('verdict', '真实性', verdicts)}
         {select('status', '实现状态', statuses)}
+      </div>
+      <div className="ie-grid ie-duo">
+        <label>
+          添加时间
+          <input
+            type="datetime-local"
+            value={toLocal(draft.created)}
+            onChange={(e) =>
+              amend({ created: e.target.value ? new Date(e.target.value).toISOString() : '' })
+            }
+          />
+        </label>
+        <label>
+          实现时间
+          <input
+            type="datetime-local"
+            disabled={draft.status !== '已实现'}
+            value={toLocal(draft.completed)}
+            onChange={(e) =>
+              amend({ completed: e.target.value ? new Date(e.target.value).toISOString() : '' })
+            }
+          />
+          <small className="muted">标记已实现时自动记录，可手动调整。</small>
+        </label>
       </div>
       {textArea('description', '需求描述', '谁在什么场景下遇到了什么问题？')}
       <details>
