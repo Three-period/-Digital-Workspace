@@ -200,7 +200,7 @@ test('原布局、时间新增与编辑、双时间范围筛选、正反排序',
   await button(page, '收起').click()
   await button(page, '关系图谱').click()
   await expect(page.locator('.react-flow__node')).toHaveCount(1)
-  await expect(page.getByRole('button', { name: '全屏展示' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '全览', exact: true })).toBeVisible()
   await button(page, '需求列表').click()
   await expect(titles).toHaveText(['需求甲'])
   await button(page, '清除筛选').click()
@@ -225,4 +225,97 @@ test('原布局、时间新增与编辑、双时间范围筛选、正反排序',
   await entry(page, '历史导入').click()
   await expect(dialog.getByLabel('实现时间')).toHaveValue('2026-12-04T16:30')
   await expect(dialog.getByLabel('需求类型')).toHaveValue('自定义需求')
+})
+
+test('关系图谱左下全览支持原生全屏、Esc 退出及查看关系', async ({ page }) => {
+  const raw = JSON.stringify({
+    items: [
+      { ref: 'A', title: '全屏前置需求' },
+      { ref: 'B', title: '全屏后续需求' },
+    ],
+    links: [{ from: 'A', to: 'B', type: '递进', reason: '全屏关系说明' }],
+  })
+  await page.goto('/#inbox=' + encodeURIComponent(raw))
+  await button(page, '确认入库（2）').click()
+  await button(page, '关系图谱').click()
+  const graph = page.getByRole('region', { name: '关系图谱画布' })
+  const control = graph
+    .locator('.react-flow__controls')
+    .getByRole('button', { name: '全览', exact: true })
+  const full = page.getByRole('region', { name: '全屏关系图谱' })
+  await expect(control).toBeVisible()
+  await control.click()
+  await expect(full).toBeVisible()
+  await expect
+    .poll(() => page.evaluate(() => document.fullscreenElement?.classList.contains('demand-graph')))
+    .toBe(true)
+  await expect
+    .poll(() =>
+      full.evaluate((node) => {
+        const rect = node.getBoundingClientRect()
+        return (
+          rect.x === 0 &&
+          rect.y === 0 &&
+          Math.abs(rect.width - innerWidth) < 2 &&
+          Math.abs(rect.height - innerHeight) < 2
+        )
+      }),
+    )
+    .toBe(true)
+  await expect(full.locator('.react-flow__node')).toHaveCount(2)
+  await expect(full.locator('.react-flow__edge')).toHaveCount(1)
+  await full.getByLabel('筛选关系类型').selectOption('递进')
+  await expect(full).toContainText('全屏关系说明')
+  await full.getByLabel('定位需求').selectOption('R-001')
+  await full.getByRole('button', { name: '编辑需求与关系' }).click()
+  await expect(page.getByRole('dialog').getByLabel('需求名称')).toHaveValue('全屏前置需求')
+  await button(page, '关闭').click()
+  await expect(full).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(full).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBeNull()
+  await expect(graph.getByLabel('筛选关系类型')).toHaveValue('递进')
+  await expect(graph.getByLabel('定位需求')).toHaveValue('R-001')
+  await control.click()
+  await expect(full).toBeVisible()
+  await full.getByRole('button', { name: '退出全屏' }).click()
+  await expect(full).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBeNull()
+  await control.click()
+  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true)
+  await page.evaluate(() => document.exitFullscreen())
+  await expect(full).toHaveCount(0)
+  await expect(graph).toBeVisible()
+  await button(page, '需求列表').click()
+  await expect(page.locator('.pool-table .item-title')).toHaveCount(2)
+})
+
+test('浏览器不允许原生全屏时，全览仍铺满视口且 Esc 恢复', async ({ page }) => {
+  await page.addInitScript(() => {
+    Element.prototype.requestFullscreen = () => Promise.reject(new Error('Not allowed'))
+  })
+  await page.goto('/#inbox=' + encodeURIComponent(JSON.stringify({ title: '全屏兼容' })))
+  await button(page, '确认入库（1）').click()
+  await button(page, '关系图谱').click()
+  await page.getByRole('button', { name: '全览', exact: true }).click()
+  const full = page.getByRole('region', { name: '全屏关系图谱' })
+  await expect(full).toBeVisible()
+  expect(await page.evaluate(() => document.fullscreenElement)).toBeNull()
+  await expect
+    .poll(() =>
+      full.evaluate((node) => {
+        const rect = node.getBoundingClientRect()
+        return (
+          rect.x === 0 &&
+          rect.y === 0 &&
+          Math.abs(rect.width - innerWidth) < 2 &&
+          Math.abs(rect.height - innerHeight) < 2
+        )
+      }),
+    )
+    .toBe(true)
+  await page.keyboard.press('Escape')
+  await expect(full).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '全览', exact: true })).toBeVisible()
+  expect(await page.evaluate(() => document.body.style.overflow)).toBe('')
 })

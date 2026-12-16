@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Background,
   Controls,
+  ControlButton,
   MarkerType,
   Position,
   ReactFlow,
@@ -11,7 +12,7 @@ import {
   type Node,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { Focus, Pencil } from 'lucide-react'
+import { Focus, Maximize2, Minimize2, Pencil } from 'lucide-react'
 import { relations, type Item, type Props, type Relation } from './model'
 import './graph.css'
 
@@ -95,6 +96,51 @@ function connectors(links: Relation[]): Edge[] {
 
 function Canvas({ data, items, edit }: GraphProps) {
   const flow = useReactFlow()
+  const panel = useRef<HTMLElement>(null)
+  const [full, setFull] = useState(false)
+
+  const leaveFullscreen = useCallback(() => {
+    setFull(false)
+    if (document.fullscreenElement === panel.current) void document.exitFullscreen().catch(() => {})
+  }, [])
+
+  function enterFullscreen() {
+    setFull(true)
+    // Fullscreen the graph itself. Keep a viewport-filling fallback when the API is unavailable.
+    const section = panel.current
+    if (section?.requestFullscreen) void section.requestFullscreen().catch(() => {})
+  }
+
+  useEffect(() => {
+    const section = panel.current
+    function syncFullscreen(event: Event) {
+      // Native Esc and the browser's own fullscreen controls also restore the page.
+      if (event.target === section) setFull(document.fullscreenElement === section)
+    }
+    document.addEventListener('fullscreenchange', syncFullscreen)
+    return () => {
+      document.removeEventListener('fullscreenchange', syncFullscreen)
+      if (document.fullscreenElement === section) void document.exitFullscreen().catch(() => {})
+    }
+  }, [])
+  useEffect(() => {
+    if (!full) return
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !document.querySelector('dialog[open]')) leaveFullscreen()
+    }
+    window.addEventListener('keydown', escape)
+    return () => {
+      document.body.style.overflow = previous
+      window.removeEventListener('keydown', escape)
+    }
+  }, [full, leaveFullscreen])
+  useEffect(() => {
+    const timer = window.setTimeout(() => void flow.fitView({ maxZoom: 1, padding: 0.18 }), 100)
+    return () => window.clearTimeout(timer)
+  }, [full, flow])
+
   const [type, setType] = useState('')
   const [selected, setSelected] = useState('')
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items])
@@ -112,7 +158,11 @@ function Canvas({ data, items, edit }: GraphProps) {
     else void flow.fitView({ maxZoom: 1, padding: 0.18, duration: 250 })
   }
   return (
-    <section className="panel demand-graph">
+    <section
+      ref={panel}
+      className={'panel demand-graph' + (full ? ' graph-fullscreen' : '')}
+      aria-label={full ? '全屏关系图谱' : '关系图谱画布'}
+    >
       <div className="graph-bar">
         <strong>
           {items.length} 个需求 · {links.length} 条关系
@@ -159,7 +209,15 @@ function Canvas({ data, items, edit }: GraphProps) {
             fitViewOptions={{ maxZoom: 1, padding: 0.18 }}
             minZoom={0.05}
           >
-            <Controls showInteractive={false} />
+            <Controls showInteractive={false} showFitView={false}>
+              <ControlButton
+                aria-label={full ? '退出全屏' : '全览'}
+                title={full ? '退出全屏（Esc）' : '全览（全屏查看）'}
+                onClick={full ? leaveFullscreen : enterFullscreen}
+              >
+                {full ? <Minimize2 /> : <Maximize2 />}
+              </ControlButton>
+            </Controls>
             <Background color="#cdd6e6" gap={18} />
           </ReactFlow>
         </div>
