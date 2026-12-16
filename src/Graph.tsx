@@ -3,6 +3,7 @@ import {
   Background,
   Controls,
   ControlButton,
+  Handle,
   MarkerType,
   Position,
   ReactFlow,
@@ -10,10 +11,14 @@ import {
   useReactFlow,
   type Edge,
   type Node,
+  type NodeProps,
+  type NodeChange,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { Focus, Maximize2, Minimize2, Pencil } from 'lucide-react'
+import { Focus, Maximize2, Minimize2, Pencil, RotateCcw } from 'lucide-react'
 import { relations, type Item, type Props, type Relation } from './model'
+import { graphLayout, type Point, type Positions } from './graphLayout'
+import { positionKey, readGraphPositions, writeGraphPositions } from './graphPositions'
 import './graph.css'
 
 type GraphProps = Props & { items: Item[] }
@@ -27,47 +32,42 @@ const colors = {
 }
 const directional = (link: Relation) => ['依赖', '父子', '递进'].includes(link.type)
 
-function layout(items: Item[], links: Relation[]): Node[] {
-  const pending = new Map(items.map((item) => [item.id, item]))
-  const ordered = links.filter(directional)
-  const nodes: Node[] = []
-  const size = Math.max(3, Math.ceil(Math.sqrt(items.length * 1.5)))
-  let column = 0
-  while (pending.size) {
-    const children = new Set(ordered.filter((l) => pending.has(l.from)).map((l) => l.to))
-    const ready = [...pending.values()].filter((item) => !children.has(item.id))
-    // Cross-type cycles are still displayable.
-    if (!ready.length) ready.push(pending.values().next().value!)
-    const width = Math.ceil(ready.length / size)
-    ready.forEach((item, index) => {
-      const lane = index % width
-      const y = Math.floor(index / width) - (Math.ceil((ready.length - lane) / width) - 1) / 2
-      nodes.push({
-        id: item.id,
-        position: { x: (column + lane) * 350, y: y * 155 },
-        data: {
-          label: (
-            <div title={item.title}>
-              <small>
-                {item.id} · {item.level} · {item.status}
-              </small>
-              <strong>{item.title}</strong>
-            </div>
-          ),
-        },
-        ariaLabel: item.id + ' ' + item.title,
-        targetPosition: Position.Left,
-        sourcePosition: Position.Right,
-        style: { width: 214, height: 84 },
-      })
-      pending.delete(item.id)
-    })
-    column += width
+type RequirementNode = Node<{ item: Item }, 'requirement'>
+
+const sides = [Position.Left, Position.Right, Position.Top, Position.Bottom]
+
+function RequirementCard({ data: { item } }: NodeProps<RequirementNode>) {
+  return (
+    <div title={item.title}>
+      {sides.map((side) => (
+        <Handle key={'s-' + side} id={'s-' + side} type="source" position={side} isConnectable={false} />
+      ))}
+      {sides.map((side) => (
+        <Handle key={'t-' + side} id={'t-' + side} type="target" position={side} isConnectable={false} />
+      ))}
+      <small>
+        {item.id} · {item.level} · {item.status}
+      </small>
+      <strong>{item.title}</strong>
+    </div>
+  )
+}
+const nodeTypes = { requirement: RequirementCard }
+
+function ports(from: Point, to: Point) {
+  const x = to.x - from.x,
+    y = to.y - from.y
+  if (Math.abs(x) >= Math.abs(y)) {
+    return x >= 0
+      ? { sourceHandle: 's-right', targetHandle: 't-left' }
+      : { sourceHandle: 's-left', targetHandle: 't-right' }
   }
-  return nodes
+  return y >= 0
+    ? { sourceHandle: 's-bottom', targetHandle: 't-top' }
+    : { sourceHandle: 's-top', targetHandle: 't-bottom' }
 }
 
-function connectors(links: Relation[]): Edge[] {
+function connectors(links: Relation[], positions: Positions): Edge[] {
   const groups = new Map<string, Relation[]>()
   for (const link of links) {
     const key = JSON.stringify([link.from, link.to])
@@ -75,19 +75,21 @@ function connectors(links: Relation[]): Edge[] {
     groups.get(key)!.push(link)
   }
   return [...groups.entries()].map(([id, group]) => {
-    const { from, to, type } = group[0]
+    const { from, to } = group[0]
+    const type = group.find((link) => link.type === '父子')?.type ?? group[0].type
     const color = colors[type]
     return {
       id,
       source: from,
       target: to,
+      ...ports(positions[from], positions[to]),
       label: group.map((l) => l.type).join(' · '),
       labelStyle: { fontSize: 12, fill: color, fontWeight: 600 },
       labelBgStyle: { fill: '#fff', stroke: '#e1e6ee' },
       style: {
         stroke: color,
-        strokeWidth: 1.65,
-        strokeDasharray: type === '递进' ? '5 4' : undefined,
+        strokeWidth: type === '父子' ? 2 : 1.65,
+        strokeDasharray: type === '递进' || type === '协同' ? '5 4' : undefined,
       },
       markerEnd: group.some(directional) ? { type: MarkerType.ArrowClosed, color } : undefined,
     }
@@ -99,6 +101,9 @@ function Canvas({ data, items, edit }: GraphProps) {
   const panel = useRef<HTMLElement>(null)
   const chart = useRef<HTMLDivElement>(null)
   const [full, setFull] = useState(false)
+  const [manual, setManual] = useState(readGraphPositions)
+  const manualRef = useRef(manual)
+  const [resetCount, setResetCount] = useState(0)
 
   const leaveFullscreen = useCallback(() => {
     setFull(false)
@@ -143,14 +148,64 @@ function Canvas({ data, items, edit }: GraphProps) {
   const [type, setType] = useState('')
   const [selected, setSelected] = useState('')
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items])
-  const links = useMemo(
-    () => data.links.filter((l) => byId.has(l.from) && byId.has(l.to) && (!type || l.type === type)),
-    [data.links, byId, type],
+  const visibleLinks = useMemo(
+    () => data.links.filter((l) => byId.has(l.from) && byId.has(l.to)),
+    [data.links, byId],
   )
-  const nodes = useMemo(() => layout(items, links), [items, links])
-  const edges = useMemo(() => connectors(links), [links])
+  const links = useMemo(() => visibleLinks.filter((l) => !type || l.type === type), [visibleLinks, type])
+  const automatic = useMemo(() => graphLayout(items, visibleLinks), [items, visibleLinks])
+  const positions = useMemo<Positions>(
+    () =>
+      Object.fromEntries(
+        items.map((item) => [item.id, manual[positionKey(item)] ?? automatic[item.id]]),
+      ),
+    [items, manual, automatic],
+  )
+  const nodes = useMemo<RequirementNode[]>(
+    () =>
+      items.map((item) => ({
+        id: item.id,
+        type: 'requirement',
+        position: positions[item.id],
+        data: { item },
+        ariaLabel: item.id + ' ' + item.title,
+        style: { width: 214, height: 84 },
+      })),
+    [items, positions],
+  )
+  const edges = useMemo(() => connectors(links, positions), [links, positions])
   const graphKey = JSON.stringify([type, ...items.map((i) => i.id)])
-  const minZoom = Math.min(0.05, 0.5 / Math.max(1, items.length))
+  const extent = Object.values(positions).reduce(
+    (max, p) => Math.max(max, Math.abs(p.x), Math.abs(p.y)),
+    1,
+  )
+  const minZoom = Math.min(0.05, 0.5 / Math.max(1, items.length), 100 / extent)
+
+  function updatePositions(changes: NodeChange<RequirementNode>[]) {
+    let next = manualRef.current
+    let persist = false
+    for (const change of changes) {
+      if (change.type !== 'position' || !change.position) continue
+      const item = byId.get(change.id)
+      if (!item) continue
+      const key = positionKey(item)
+      next = { ...next, [key]: change.position }
+      persist ||= !change.dragging
+    }
+    if (next !== manualRef.current) {
+      manualRef.current = next
+      setManual(next)
+      if (persist) writeGraphPositions(next)
+    }
+  }
+  function resetLayout() {
+    const next = { ...manualRef.current }
+    for (const item of items) delete next[positionKey(item)]
+    manualRef.current = next
+    setManual(next)
+    writeGraphPositions(next)
+    setResetCount((count) => count + 1)
+  }
 
   useEffect(() => {
     // Refit the same canvas after filtering and after the real viewport resizes.
@@ -168,7 +223,7 @@ function Canvas({ data, items, edit }: GraphProps) {
       observer.disconnect()
       cancelAnimationFrame(frame)
     }
-  }, [full, graphKey, flow])
+  }, [full, graphKey, resetCount, flow])
 
   const current = byId.get(selected)
   const adjacent = current ? links.filter((l) => l.from === selected || l.to === selected) : links
@@ -212,15 +267,27 @@ function Canvas({ data, items, edit }: GraphProps) {
           <Focus size={15} />
           总览
         </button>
+        <button
+          disabled={!items.some((item) => manual[positionKey(item)])}
+          title="仅恢复当前可见需求的自动布局"
+          onClick={resetLayout}
+        >
+          <RotateCcw size={15} />
+          恢复自动布局
+        </button>
       </div>
       <div className="graph-body">
         <div className="graph-chart" ref={chart}>
-          <ReactFlow
+          <ReactFlow<RequirementNode>
+            nodeTypes={nodeTypes}
             nodes={nodes.map((n) => ({ ...n, selected: n.id === selected }))}
             edges={edges}
             nodesConnectable={false}
-            nodesDraggable={false}
+            nodesDraggable
+            edgesReconnectable={false}
             deleteKeyCode={null}
+            onNodesChange={updatePositions}
+            onNodeDragStop={() => writeGraphPositions(manualRef.current)}
             onNodeClick={(_, node) => setSelected(node.id)}
             onEdgeClick={(_, edge) => setSelected(edge.source)}
             onPaneClick={() => setSelected('')}
