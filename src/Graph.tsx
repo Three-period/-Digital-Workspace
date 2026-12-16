@@ -97,6 +97,7 @@ function connectors(links: Relation[]): Edge[] {
 function Canvas({ data, items, edit }: GraphProps) {
   const flow = useReactFlow()
   const panel = useRef<HTMLElement>(null)
+  const chart = useRef<HTMLDivElement>(null)
   const [full, setFull] = useState(false)
 
   const leaveFullscreen = useCallback(() => {
@@ -113,9 +114,12 @@ function Canvas({ data, items, edit }: GraphProps) {
 
   useEffect(() => {
     const section = panel.current
-    function syncFullscreen(event: Event) {
-      // Native Esc and the browser's own fullscreen controls also restore the page.
-      if (event.target === section) setFull(document.fullscreenElement === section)
+    let native = false
+    function syncFullscreen() {
+      // Track the actual native state, including browser-driven exits.
+      const active = document.fullscreenElement === section
+      if (active || native) setFull(active)
+      native = active
     }
     document.addEventListener('fullscreenchange', syncFullscreen)
     return () => {
@@ -136,11 +140,6 @@ function Canvas({ data, items, edit }: GraphProps) {
       window.removeEventListener('keydown', escape)
     }
   }, [full, leaveFullscreen])
-  useEffect(() => {
-    const timer = window.setTimeout(() => void flow.fitView({ maxZoom: 1, padding: 0.18 }), 100)
-    return () => window.clearTimeout(timer)
-  }, [full, flow])
-
   const [type, setType] = useState('')
   const [selected, setSelected] = useState('')
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items])
@@ -150,6 +149,27 @@ function Canvas({ data, items, edit }: GraphProps) {
   )
   const nodes = useMemo(() => layout(items, links), [items, links])
   const edges = useMemo(() => connectors(links), [links])
+  const graphKey = JSON.stringify([type, ...items.map((i) => i.id)])
+  const minZoom = Math.min(0.05, 0.5 / Math.max(1, items.length))
+
+  useEffect(() => {
+    // Refit the same canvas after filtering and after the real viewport resizes.
+    const element = chart.current
+    if (!element) return
+    let frame = 0
+    const fit = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => void flow.fitView({ maxZoom: 1, padding: 0.18 }))
+    }
+    const observer = new ResizeObserver(fit)
+    observer.observe(element)
+    fit()
+    return () => {
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+    }
+  }, [full, graphKey, flow])
+
   const current = byId.get(selected)
   const adjacent = current ? links.filter((l) => l.from === selected || l.to === selected) : links
   const select = (id: string) => {
@@ -194,9 +214,8 @@ function Canvas({ data, items, edit }: GraphProps) {
         </button>
       </div>
       <div className="graph-body">
-        <div className="graph-chart">
+        <div className="graph-chart" ref={chart}>
           <ReactFlow
-            key={JSON.stringify([type, ...items.map((i) => i.id)])}
             nodes={nodes.map((n) => ({ ...n, selected: n.id === selected }))}
             edges={edges}
             nodesConnectable={false}
@@ -207,7 +226,7 @@ function Canvas({ data, items, edit }: GraphProps) {
             onPaneClick={() => setSelected('')}
             fitView
             fitViewOptions={{ maxZoom: 1, padding: 0.18 }}
-            minZoom={0.05}
+            minZoom={minZoom}
           >
             <Controls showInteractive={false} showFitView={false}>
               <ControlButton

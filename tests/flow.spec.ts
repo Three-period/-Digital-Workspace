@@ -319,3 +319,141 @@ test('浏览器不允许原生全屏时，全览仍铺满视口且 Esc 恢复', 
   await expect(page.getByRole('button', { name: '全览', exact: true })).toBeVisible()
   expect(await page.evaluate(() => document.body.style.overflow)).toBe('')
 })
+
+test('筛选后图谱全屏保持筛选结果、画布尺寸与退出入口', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  const items = Array.from({ length: 106 }, (_, i) => ({
+    ref: 'N' + i,
+    title: (i < 100 ? '筛选范围内' : '筛选范围外') + i,
+    product: i < 100 ? '图谱筛选产品' : '其他产品',
+    category: i < 100 ? '项目管控类' : '其他类别',
+    status: i < 100 ? '待实现' : '已实现',
+    created: i < 100 ? '2026-12-01T10:00:00Z' : '2026-11-01T10:00:00Z',
+  }))
+  const links = items.slice(1).map((item, i) => ({
+    from: items[i].ref,
+    to: item.ref,
+    type: '递进',
+    reason: '验收关系说明 ' + i,
+  }))
+  await page.goto('/#inbox=' + encodeURIComponent(JSON.stringify({ items, links })))
+  await button(page, '确认入库（106）').click()
+  await button(page, '筛选').click()
+  await page
+    .locator('.tooloptions label')
+    .filter({ hasText: '需求类型' })
+    .locator('select')
+    .selectOption('项目管控类')
+  await button(page, '关系图谱').click()
+  await expect(button(page, '项目管控类')).toBeVisible()
+  const graph = page.getByRole('region', { name: '关系图谱画布' })
+  const full = page.getByRole('region', { name: '全屏关系图谱' })
+  const open = () => graph.getByRole('button', { name: '全览', exact: true }).click()
+  const check = async (count: number) => {
+    await expect(full).toBeVisible()
+    await expect(full.locator('.react-flow__node')).toHaveCount(count)
+    const chart = full.locator('.graph-chart')
+    await expect
+      .poll(() =>
+        chart.evaluate((el) => {
+          const r = el.getBoundingClientRect()
+          const c = el.querySelector('.react-flow__controls')!.getBoundingClientRect()
+          return (
+            r.top >= 0 &&
+            r.bottom <= innerHeight + 1 &&
+            r.height > innerHeight / 2 &&
+            c.bottom <= innerHeight
+          )
+        }),
+      )
+      .toBe(true)
+    await expect(full.getByRole('button', { name: '退出全屏' })).toBeInViewport()
+    await expect
+      .poll(() =>
+        chart.evaluate((el) => {
+          const r = el.getBoundingClientRect()
+          return [...el.querySelectorAll('.react-flow__node')].every((n) => {
+            const b = n.getBoundingClientRect()
+            return (
+              b.width > 0 &&
+              b.height > 0 &&
+              b.left >= r.left - 1 &&
+              b.right <= r.right + 1 &&
+              b.top >= r.top - 1 &&
+              b.bottom <= r.bottom + 1
+            )
+          })
+        }),
+      )
+      .toBe(true)
+  }
+  await expect(graph.locator('.react-flow__node')).toHaveCount(100)
+  await open()
+  await check(100)
+  await expect(full.locator('.react-flow__edge')).toHaveCount(99)
+  await expect(full.getByText('筛选范围外100', { exact: true })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(graph).toBeVisible()
+  await expect(button(page, '项目管控类')).toBeVisible()
+  // Directly filter an already-mounted graph, including a range yielding one node.
+  const canvas = graph.locator('.react-flow')
+  await canvas.evaluate((el) => el.setAttribute('data-test-canvas', 'stable'))
+  await page.getByRole('button', { name: '筛选1', exact: true }).click()
+  await page.getByLabel('添加时间起始日期').fill('2026-12-01')
+  await button(page, '收起').click()
+  await page.getByPlaceholder('搜索需求名称、编号、标签').fill('筛选范围内99')
+  await expect(canvas).toHaveAttribute('data-test-canvas', 'stable')
+  await expect(graph.locator('.react-flow__node')).toHaveCount(1)
+  await open()
+  await check(1)
+  await page.keyboard.press('Escape')
+  await expect(graph).toBeVisible()
+  await expect(page.getByPlaceholder('搜索需求名称、编号、标签')).toHaveValue('筛选范围内99')
+  await expect(button(page, '项目管控类')).toBeVisible()
+  await page.getByPlaceholder('搜索需求名称、编号、标签').fill('无匹配内容')
+  await expect(page.getByText('没有匹配的需求')).toBeVisible()
+  await page.getByPlaceholder('搜索需求名称、编号、标签').fill('筛选范围内99')
+  await expect(graph.locator('.react-flow__node')).toHaveCount(1)
+  await open()
+  await check(1)
+  await page.keyboard.press('Escape')
+  await expect(graph).toBeVisible()
+})
+
+test('图谱直接筛选后，保持筛选面板打开也能全屏', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 600 })
+  const items = Array.from({ length: 10 }, (_, i) => ({
+    ref: 'N' + i,
+    title: '产品筛选验收 ' + i,
+    product: i < 5 ? '目标产品' : '其他产品',
+  }))
+  const links = items
+    .slice(1)
+    .map((item, i) => ({ from: items[i].ref, to: item.ref, type: '协同', reason: '关系验收' }))
+  await page.goto('/#inbox=' + encodeURIComponent(JSON.stringify({ items, links })))
+  await button(page, '确认入库（10）').click()
+  await button(page, '关系图谱').click()
+  await button(page, '筛选').click()
+  await page.locator('.tooloptions select').first().selectOption('目标产品')
+  const graph = page.getByRole('region', { name: '关系图谱画布' })
+  const full = page.getByRole('region', { name: '全屏关系图谱' })
+  await expect(graph.locator('.react-flow__node')).toHaveCount(5)
+  await graph.getByRole('button', { name: '全览', exact: true }).click()
+  await expect(full).toBeVisible()
+  await expect
+    .poll(() => page.evaluate(() => document.fullscreenElement?.classList.contains('demand-graph')))
+    .toBe(true)
+  await expect(full.getByRole('button', { name: '退出全屏' })).toBeInViewport()
+  await page.keyboard.press('Escape')
+  await expect(graph).toBeVisible()
+  await expect(page.locator('.tooloptions select').first()).toHaveValue('目标产品')
+  await page.evaluate(() => {
+    Element.prototype.requestFullscreen = () => Promise.reject(new Error('Not allowed'))
+  })
+  await graph.getByRole('button', { name: '全览', exact: true }).click()
+  await expect(full).toBeVisible()
+  await expect(full.locator('.react-flow__node')).toHaveCount(5)
+  await expect(full.getByRole('button', { name: '退出全屏' })).toBeInViewport()
+  await page.keyboard.press('Escape')
+  await expect(graph).toBeVisible()
+})
