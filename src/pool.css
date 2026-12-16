@@ -300,3 +300,10 @@ button.chip {
     padding-inline: 10px;
   }
 }
+
+.dashboard-note {
+  padding: 24px;
+}
+.dashboard-note p {
+  margin-bottom: 0;
+}

@@ -34,6 +34,8 @@ const columns = {
   role: '角色',
   cycle: '周期',
   tags: '标签',
+  created: '添加时间',
+  completed: '实现时间',
   updated: '更新时间',
 }
 type Col = keyof typeof columns
@@ -93,25 +95,32 @@ function Empty({ title, children }: { title: string; children: ReactNode }) {
 }
 export default function Pool({
   product,
+  view,
+  setView,
   clearProduct,
   startImport,
   alert,
   ...props
 }: Props & {
   product: string
+  view: number
+  setView: (view: number) => void
   clearProduct: () => void
   startImport: () => void
   alert: (s: string) => void
 }) {
   const { data, edit, save } = props
-  const [view, setView] = useState(0),
-    [stat, setStat] = useState(0),
+  const [stat, setStat] = useState(0),
     [query, setQuery] = useState(''),
     [menu, setMenu] = useState(''),
     [filters, setFilters] = useState<Record<string, string>>({}),
     [sort, setSort] = useState('updated'),
     [group, setGroup] = useState(''),
-    [shown, setShown] = useState<Col[]>((Object.keys(columns) as Col[]).slice(0, 6)),
+    [shown, setShown] = useState<Col[]>([
+      ...(Object.keys(columns) as Col[]).slice(0, 6),
+      'created',
+      'completed',
+    ]),
     [ids, setIds] = useState<string[]>([])
   const source = data.items.filter((i) => !product || product === i.product)
   const stats = [
@@ -124,7 +133,10 @@ export default function Pool({
     if (k === 'priority') return priority(i, data.rule) || '待评估'
     if (k === 'score') return String(score(i, data.rule) ?? '—')
     if (k === 'tags') return i.tags.join('、')
-    if (k === 'updated') return new Date(i.updated).toLocaleDateString()
+    if (['created', 'completed', 'updated'].includes(k))
+      return i[k as 'created' | 'completed' | 'updated']
+        ? new Date(i[k as 'created' | 'completed' | 'updated']).toLocaleString()
+        : '—'
     return String(i[k as keyof Item] || '')
   }
   const options: Record<string, string[]> = {
@@ -200,7 +212,7 @@ export default function Pool({
     <div className="pool">
       <div className="pool-heading">
         <h1>
-          需求池{' '}
+          {view === 3 ? '需求池仪表盘' : views[view]}{' '}
           {product && (
             <button className="chip" onClick={clearProduct}>
               {product}
@@ -218,256 +230,251 @@ export default function Pool({
           </button>
         </div>
       </div>
-      <div className="stats">
-        {[Layers, Timer, ClipboardList, CheckCircle2].map((Icon, n) => (
-          <button
-            key={n}
-            aria-pressed={stat === n}
-            onClick={() => {
-              setStat(n === stat ? 0 : n)
-              setIds([])
-            }}
-          >
-            <span>
-              <Icon />
-            </span>
-            <div>
-              {statNames[n]}
-              <strong>{stats[n].length}</strong>
-            </div>
-          </button>
-        ))}
-      </div>
-      <div className="panel poolbar">
-        <div className="viewtabs">
-          {[Table2, CalendarRange, Network].map((Icon, n) => (
+      {view === 3 && (
+        <div className="stats">
+          {[Layers, Timer, ClipboardList, CheckCircle2].map((Icon, n) => (
             <button
               key={n}
-              aria-pressed={n === view}
+              aria-pressed={stat === n}
               onClick={() => {
-                setView(n)
-                setMenu('')
+                setStat(n)
+                setView(0)
                 setIds([])
               }}
             >
-              <Icon />
-              {views[n]}
+              <span>
+                <Icon />
+              </span>
+              <div>
+                {statNames[n]}
+                <strong>{stats[n].length}</strong>
+              </div>
             </button>
           ))}
         </div>
-        <div className="tools">
-          <label className="search">
-            <Search />
-            <input
-              type="search"
-              placeholder="搜索需求名称、编号、标签"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </label>
-          <button aria-pressed={menu === '过滤'} onClick={() => toggle('过滤')}>
-            <SlidersHorizontal />
-            筛选{active.length || ''}
-          </button>
-          {!view && (
-            <>
-              <button aria-pressed={menu === '视图'} onClick={() => toggle('视图')}>
-                <ListFilter />
-                分组与排序
-                <ChevronDown />
-              </button>
-              <button title="显示列" aria-pressed={menu === '列'} onClick={() => toggle('列')}>
-                <Columns3 />
-              </button>
-            </>
-          )}
-          <button onClick={output} title={checked.length ? '导出选中项' : '导出 Excel'}>
-            <Download />
-            导出
-          </button>
-        </div>
-        {menu && (
-          <div className="tooloptions">
-            {menu === '过滤' ? (
+      )}
+      {view !== 3 && (
+        <div className="panel poolbar">
+          <div className="tools">
+            <label className="search">
+              <Search />
+              <input
+                type="search"
+                placeholder="搜索需求名称、编号、标签"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </label>
+            <button aria-pressed={menu === '过滤'} onClick={() => toggle('过滤')}>
+              <SlidersHorizontal />
+              筛选{active.length || ''}
+            </button>
+            {!view && (
               <>
-                {Object.entries(options).map(([k, opts]) => (
-                  <label key={k}>
-                    {columns[k as Col] || '模块'}
-                    <select
-                      value={filters[k] || ''}
-                      onChange={(e) => setFilters({ ...filters, [k]: e.target.value })}
-                    >
-                      <option value="">全部</option>
-                      {opts.map((o) => (
-                        <option key={o}>{o}</option>
+                <button aria-pressed={menu === '视图'} onClick={() => toggle('视图')}>
+                  <ListFilter />
+                  分组与排序
+                  <ChevronDown />
+                </button>
+                <button title="显示列" aria-pressed={menu === '列'} onClick={() => toggle('列')}>
+                  <Columns3 />
+                </button>
+              </>
+            )}
+            <button onClick={output} title={checked.length ? '导出选中项' : '导出 Excel'}>
+              <Download />
+              导出
+            </button>
+          </div>
+          {menu && (
+            <div className="tooloptions">
+              {menu === '过滤' ? (
+                <>
+                  {Object.entries(options).map(([k, opts]) => (
+                    <label key={k}>
+                      {columns[k as Col] || '模块'}
+                      <select
+                        value={filters[k] || ''}
+                        onChange={(e) => setFilters({ ...filters, [k]: e.target.value })}
+                      >
+                        <option value="">全部</option>
+                        {opts.map((o) => (
+                          <option key={o}>{o}</option>
+                        ))}
+                      </select>
+                    </label>
+                  ))}
+                  <button onClick={reset}>重置</button>
+                </>
+              ) : menu === '视图' ? (
+                <>
+                  <label>
+                    分组
+                    <select value={group} onChange={(e) => setGroup(e.target.value)}>
+                      <option value="">不分组</option>
+                      {[
+                        'category',
+                        'product',
+                        'department',
+                        'role',
+                        'level',
+                        'priority',
+                        'verdict',
+                        'status',
+                        'cycle',
+                      ].map((k) => (
+                        <option key={k} value={k}>
+                          {columns[k as Col]}
+                        </option>
                       ))}
                     </select>
                   </label>
-                ))}
-                <button onClick={reset}>重置</button>
-              </>
-            ) : menu === '视图' ? (
-              <>
-                <label>
-                  分组
-                  <select value={group} onChange={(e) => setGroup(e.target.value)}>
-                    <option value="">不分组</option>
-                    {[
-                      'category',
-                      'product',
-                      'department',
-                      'role',
-                      'level',
-                      'priority',
-                      'verdict',
-                      'status',
-                      'cycle',
-                    ].map((k) => (
-                      <option key={k} value={k}>
-                        {columns[k as Col]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  排序
-                  <select value={sort} onChange={(e) => setSort(e.target.value)}>
-                    <option value="updated">最近更新</option>
-                    <option value="created">最近创建</option>
-                    <option value="score">权重从高到低</option>
-                    <option value="title">名称顺序</option>
-                  </select>
-                </label>
-              </>
-            ) : (
-              Object.entries(columns).map(([k, c]) => (
-                <label key={k}>
-                  <input
-                    type="checkbox"
-                    checked={shown.includes(k as Col)}
-                    onChange={(e) =>
-                      setShown(e.target.checked ? [...shown, k as Col] : shown.filter((v) => v !== k))
-                    }
-                  />
-                  {c}
-                </label>
-              ))
-            )}
-            <button onClick={() => setMenu('')}>收起</button>
-          </div>
-        )}
-        {!menu && active.length > 0 && (
-          <div className="tooloptions">
-            {active.map(([k, v]) => (
-              <button className="chip" key={k} onClick={() => setFilters({ ...filters, [k]: '' })}>
-                {v}
-                <X />
-              </button>
-            ))}
-            <button onClick={reset}>清除筛选</button>
-          </div>
-        )}
-        {!!checked.length && (
-          <div className="tooloptions">
-            已选 {checked.length} 条
-            <select
-              aria-label="批量更改状态"
-              value=""
-              onChange={(e) => bulk(e.target.value as Item['status'])}
-            >
-              <option value="">批量更改状态</option>
-              {statuses.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-            <button onClick={() => setIds([])}>取消选择</button>
-          </div>
-        )}
-        {!view && (
-          <div className="grid-scroll">
-            <table className="pool-table">
-              <thead>
-                <tr>
-                  <th>
+                  <label>
+                    排序
+                    <select value={sort} onChange={(e) => setSort(e.target.value)}>
+                      <option value="updated">最近更新</option>
+                      <option value="created">最近创建</option>
+                      <option value="score">权重从高到低</option>
+                      <option value="title">名称顺序</option>
+                    </select>
+                  </label>
+                </>
+              ) : (
+                Object.entries(columns).map(([k, c]) => (
+                  <label key={k}>
                     <input
                       type="checkbox"
-                      disabled={!items.length}
-                      aria-label="全选"
-                      checked={all}
-                      onChange={() => setIds(all ? [] : items.map((i) => i.id))}
+                      checked={shown.includes(k as Col)}
+                      onChange={(e) =>
+                        setShown(e.target.checked ? [...shown, k as Col] : shown.filter((v) => v !== k))
+                      }
                     />
-                  </th>
-                  <th>需求名称</th>
-                  {head.map(([k, c]) => (
-                    <th key={k}>{c}</th>
-                  ))}
-                </tr>
-              </thead>
-              {[...grouped].map(([g, rows]) => (
-                <tbody key={g}>
-                  {g && (
-                    <tr>
-                      <th colSpan={head.length + 2}>
-                        {g}　{rows.length}
-                      </th>
-                    </tr>
-                  )}
-                  {rows.map((i) => (
-                    <tr key={i.id}>
-                      <td>
-                        <input
-                          aria-label={'选择 ' + i.id}
-                          type="checkbox"
-                          checked={ids.includes(i.id)}
-                          onChange={(e) =>
-                            setIds(e.target.checked ? [...ids, i.id] : ids.filter((v) => v !== i.id))
-                          }
-                        />
-                      </td>
-                      <td>
-                        <button className="item-title" onClick={() => edit(i.id)}>
-                          {i.title}
-                        </button>
-                        <small>
-                          {i.id}　{i.level} {i.module}
-                        </small>
-                      </td>
-                      {head.map(([k]) => (
-                        <td key={k}>
-                          <span
-                            data-badge={
-                              ['priority', 'status', 'verdict'].includes(k) ? value(i, k) : undefined
-                            }
-                          >
-                            {value(i, k) || '—'}
-                          </span>
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
+                    {c}
+                  </label>
+                ))
+              )}
+              <button onClick={() => setMenu('')}>收起</button>
+            </div>
+          )}
+          {!menu && active.length > 0 && (
+            <div className="tooloptions">
+              {active.map(([k, v]) => (
+                <button className="chip" key={k} onClick={() => setFilters({ ...filters, [k]: '' })}>
+                  {v}
+                  <X />
+                </button>
               ))}
-            </table>
-          </div>
-        )}
-        {!items.length ? (
-          source.length ? (
-            <Empty title="没有匹配的需求">
-              <button onClick={reset}>查看全部需求</button>
-            </Empty>
+              <button onClick={reset}>清除筛选</button>
+            </div>
+          )}
+          {!!checked.length && (
+            <div className="tooloptions">
+              已选 {checked.length} 条
+              <select
+                aria-label="批量更改状态"
+                value=""
+                onChange={(e) => bulk(e.target.value as Item['status'])}
+              >
+                <option value="">批量更改状态</option>
+                {statuses.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+              <button onClick={() => setIds([])}>取消选择</button>
+            </div>
+          )}
+          {!view && (
+            <div className="grid-scroll">
+              <table className="pool-table">
+                <thead>
+                  <tr>
+                    <th>
+                      <input
+                        type="checkbox"
+                        disabled={!items.length}
+                        aria-label="全选"
+                        checked={all}
+                        onChange={() => setIds(all ? [] : items.map((i) => i.id))}
+                      />
+                    </th>
+                    <th>需求名称</th>
+                    {head.map(([k, c]) => (
+                      <th key={k}>{c}</th>
+                    ))}
+                  </tr>
+                </thead>
+                {[...grouped].map(([g, rows]) => (
+                  <tbody key={g}>
+                    {g && (
+                      <tr>
+                        <th colSpan={head.length + 2}>
+                          {g}　{rows.length}
+                        </th>
+                      </tr>
+                    )}
+                    {rows.map((i) => (
+                      <tr key={i.id}>
+                        <td>
+                          <input
+                            aria-label={'选择 ' + i.id}
+                            type="checkbox"
+                            checked={ids.includes(i.id)}
+                            onChange={(e) =>
+                              setIds(e.target.checked ? [...ids, i.id] : ids.filter((v) => v !== i.id))
+                            }
+                          />
+                        </td>
+                        <td>
+                          <button className="item-title" onClick={() => edit(i.id)}>
+                            {i.title}
+                          </button>
+                          <small>
+                            {i.id}　{i.level} {i.module}
+                          </small>
+                        </td>
+                        {head.map(([k]) => (
+                          <td key={k}>
+                            <span
+                              data-badge={
+                                ['priority', 'status', 'verdict'].includes(k) ? value(i, k) : undefined
+                              }
+                            >
+                              {value(i, k) || '—'}
+                            </span>
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                ))}
+              </table>
+            </div>
+          )}
+          {!items.length ? (
+            source.length ? (
+              <Empty title="没有匹配的需求">
+                <button onClick={reset}>查看全部需求</button>
+              </Empty>
+            ) : (
+              <Empty title="还没有需求">
+                <p>新建第一条需求，或导入 ChatGPT 整理的结果</p>
+                <button className="primary" onClick={() => edit()}>
+                  <Plus />
+                  新建需求
+                </button>
+              </Empty>
+            )
           ) : (
-            <Empty title="还没有需求">
-              <p>新建第一条需求，或导入 ChatGPT 整理的结果</p>
-              <button className="primary" onClick={() => edit()}>
-                <Plus />
-                新建需求
-              </button>
-            </Empty>
-          )
-        ) : (
-          view === 0 && <div className="count">共 {items.length} 条需求</div>
-        )}
-      </div>
+            view === 0 && <div className="count">共 {items.length} 条需求</div>
+          )}
+        </div>
+      )}
+      {view === 3 && (
+        <div className="panel dashboard-note">
+          <h2>需求概览</h2>
+          <p className="muted">点击上方卡片查看对应需求，或从左侧目录进入列表、排期和关系图谱。</p>
+        </div>
+      )}
       {items.length > 0 && view === 1 && <Plan {...props} items={items} />}
       {items.length > 0 && view === 2 && <Graph {...props} items={items} />}
     </div>

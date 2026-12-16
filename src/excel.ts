@@ -21,18 +21,12 @@ const fields = {
   reason: '判断依据',
   questions: '待验证问题',
   benefit: '收益验证',
+  created: '添加时间',
+  completed: '实现时间',
 } as const
 const columns = Object.keys(fields) as (keyof typeof fields)[]
 const ratings = labels.map((label) => label + '评分')
-const heading = [
-  ...Object.values(fields),
-  ...ratings,
-  '综合分',
-  '优先级',
-  '预计人天',
-  '创建时间',
-  '完成时间',
-]
+const heading = [...Object.values(fields), ...ratings, '综合分', '优先级', '预计人天']
 
 export function excelRows(items: Item[], rule: Rule): Row[] {
   const header: Row = heading.map((value) => ({
@@ -50,8 +44,6 @@ export function excelRows(items: Item[], rule: Rule): Row[] {
       score(i, rule),
       priority(i, rule),
       i.effort || null,
-      i.created,
-      i.completed,
     ]),
   ]
 }
@@ -83,6 +75,8 @@ export function toJson([headers = [], ...rows]: SheetData) {
     const item: Record<string, unknown> = {}
     for (const key of columns) {
       const v = value(fields[key])
+      if (v && ['created', 'completed'].includes(key) && !Number.isFinite(Date.parse(v)))
+        throw Error('第 ' + (index + 2) + ' 行日期无效，请填写 ISO 日期时间')
       if (v) item[key] = key === 'tags' ? v.split(/[,，、;；]/) : v
     }
     if (value('预计人天')) item.effort = Number(value('预计人天'))

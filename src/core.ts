@@ -36,9 +36,9 @@ export function stamp(item: Item, old?: Item): Item {
   return {
     ...item,
     title: item.title.trim(),
-    created: old?.created || item.created || now,
+    created: item.created || old?.created || now,
     updated: now,
-    completed: item.status === '已实现' ? old?.completed || item.completed || now : '',
+    completed: item.status === '已实现' ? item.completed || old?.completed || now : '',
   }
 }
 function check(ok: unknown, msg: string): asserts ok {

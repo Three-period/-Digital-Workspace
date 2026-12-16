@@ -221,6 +221,7 @@ export default function Import({
               key={r.ref}
               row={r}
               items={data.items}
+              categories={data.categories}
               points={score(r.item, data.rule)}
               first={i === 0}
               change={(patch) => {
@@ -259,12 +260,14 @@ export default function Import({
 function Review({
   row,
   items,
+  categories,
   first,
   points,
   change,
 }: {
   row: Draft
   items: Item[]
+  categories: string[]
   first: boolean
   points: number | null
   change: (patch: Partial<Draft>) => void
@@ -316,6 +319,21 @@ function Review({
               </label>
             )}
             {merge && <p>仅追加原话、合并标签，保留已有字段。</p>}
+            {item.category && !categories.includes(item.category) && !merge && (
+              <label className="category-confirm">
+                <input
+                  type="checkbox"
+                  checked={!!row.allowCategory}
+                  onChange={(e) => change({ allowCategory: e.target.checked })}
+                />{' '}
+                确认确有必要新增需求类型「{item.category}」（否则请改用已有类型）
+              </label>
+            )}
+            <datalist id={'types-' + ref}>
+              {categories.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </datalist>
             <div className="transfer-fields">
               {(
                 [
@@ -332,9 +350,32 @@ function Review({
                   k,
                   n,
                   <input
+                    list={k === 'category' ? 'types-' + ref : undefined}
                     disabled={!!merge}
                     value={item[k]}
                     onChange={(e) => update({ [k]: e.target.value })}
+                  />,
+                ),
+              )}
+              {(['created', 'completed'] as const).map((k) =>
+                field(
+                  k,
+                  k === 'created' ? '添加时间' : '实现时间',
+                  <input
+                    type="datetime-local"
+                    disabled={!!merge || (k === 'completed' && item.status !== '已实现')}
+                    value={
+                      item[k]
+                        ? new Date(
+                            new Date(item[k]).getTime() - new Date(item[k]).getTimezoneOffset() * 60000,
+                          )
+                            .toISOString()
+                            .slice(0, 16)
+                        : ''
+                    }
+                    onChange={(e) =>
+                      update({ [k]: e.target.value ? new Date(e.target.value).toISOString() : '' })
+                    }
                   />,
                 ),
               )}
