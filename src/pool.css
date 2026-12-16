@@ -300,10 +300,15 @@ button.chip {
     padding-inline: 10px;
   }
 }
-
-.dashboard-note {
-  padding: 24px;
+.date-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
 }
-.dashboard-note p {
-  margin-bottom: 0;
+.date-range input {
+  width: 148px;
+}
+.date-range [role='alert'] {
+  color: #b42318;
 }

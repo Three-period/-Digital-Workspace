@@ -2,10 +2,6 @@ import { useState, useRef, useEffect, lazy, Suspense, type ReactNode } from 'rea
 import { createRoot } from 'react-dom/client'
 import {
   Layers3,
-  LayoutDashboard,
-  Table2,
-  CalendarRange,
-  Network,
   ChartNoAxesCombined,
   Boxes,
   Plus,
@@ -77,19 +73,6 @@ function App() {
   const file = useRef<HTMLInputElement>(null),
     [pending, setPending] = useState<Data>()
   const [reset, setReset] = useState(0)
-  const [poolView, setPoolView] = useState(() => {
-    try {
-      const v = sessionStorage.getItem('xuji-pool-page')
-      return v !== null && [0, 1, 2, 3].includes(Number(v)) ? Number(v) : 3
-    } catch {
-      return 3
-    }
-  })
-  useEffect(() => {
-    try {
-      sessionStorage.setItem('xuji-pool-page', String(poolView))
-    } catch {}
-  }, [poolView])
   useEffect(() => {
     load()
       .then((d) => {
@@ -197,26 +180,6 @@ function App() {
             {pages[i]}
           </button>
         ))}
-        {page === 0 && (
-          <nav className="pool-nav" aria-label="需求池目录">
-            {[LayoutDashboard, Table2, CalendarRange, Network].map((Icon, n) => {
-              const target = [3, 0, 1, 2][n]
-              return (
-                <button
-                  key={target}
-                  className={poolView === target ? 'current' : ''}
-                  onClick={() => {
-                    setPoolView(target)
-                    setOpen(false)
-                  }}
-                >
-                  <Icon />
-                  {['需求池仪表盘', '需求列表', '需求排期', '关系图谱'][n]}
-                </button>
-              )
-            })}
-          </nav>
-        )}
         <div className="side-label">
           我的产品
           <button title="管理产品" className="plain" onClick={() => go(1)}>
@@ -281,8 +244,6 @@ function App() {
               {...props}
               key={reset}
               product={product}
-              view={poolView}
-              setView={setPoolView}
               clearProduct={() => go(0)}
               startImport={() => setModal('从 GPT 导入')}
               alert={setError}

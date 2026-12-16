@@ -12,7 +12,6 @@ const payload = JSON.stringify({
 
 test('录入、导入、交付、汇报与跨浏览器备份恢复', async ({ page, browser, baseURL }, info) => {
   await page.goto('/')
-  await button(page, '需求列表').click()
   const dialog = page.getByRole('dialog')
   await test.step('手动新建，刷新后更新交付状态', async () => {
     await button(page, '新建需求').click()
@@ -75,7 +74,6 @@ test('录入、导入、交付、汇报与跨浏览器备份恢复', async ({ pa
     const fresh = await browser.newPage({ baseURL, viewport: { width: 1440, height: 960 } })
     try {
       await fresh.goto('/')
-      await button(fresh, '需求列表').click()
       await button(fresh, '资产中心').click()
       await fresh.getByRole('main').getByRole('button', { name: '数据备份' }).click()
       const pending = fresh.waitForEvent('filechooser')
@@ -96,7 +94,6 @@ test('录入、导入、交付、汇报与跨浏览器备份恢复', async ({ pa
 
 test('规则校验并持久化', async ({ page }) => {
   await page.goto('/')
-  await button(page, '需求列表').click()
   await button(page, '资产中心').click()
   await button(page, '权重规则').click()
   await page.getByLabel('实际收益 (%)').fill('40')
@@ -127,7 +124,7 @@ test('回传链接需人工确认，核对后可按人天排期并查看关系�
   await expect(page.getByRole('dialog')).toContainText('核对需求')
   expect(page.url()).not.toContain('inbox')
   await button(page, '关闭').click()
-  await expect(page.getByRole('heading', { name: '需求池仪表盘', exact: true })).toBeVisible()
+  await expect(page.getByText('还没有需求')).toBeVisible()
   await page.reload()
   await page.goto('/#inbox=' + encodeURIComponent(raw))
 
@@ -143,34 +140,89 @@ test('回传链接需人工确认，核对后可按人天排期并查看关系�
   await expect(page.locator('.react-flow__edge')).toHaveCount(1)
 })
 
-test('四页导航、时间字段和图谱全屏', async ({ page }) => {
+test('原布局、时间新增与编辑、双时间范围筛选、正反排序', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: '需求池仪表盘', exact: true })).toBeVisible()
-  await expect(
-    page.getByRole('main').getByRole('button', { name: '全部需求 0', exact: true }),
-  ).toBeVisible()
-  await button(page, '新建需求').click()
+  const main = page.getByRole('main')
+  await expect(main.getByRole('heading', { name: '需求池', exact: true })).toBeVisible()
+  for (const name of ['全部需求', '待验证', '待实现', '已实现']) {
+    await expect(main.getByRole('button', { name: new RegExp('^' + name + ' 0$') })).toBeVisible()
+  }
   const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('需求名称').fill('时间与图谱验收')
-  await dialog.getByLabel('添加时间').fill('2026-11-01T10:00')
-  await dialog.getByLabel('实现状态').selectOption('已实现')
-  await dialog.getByLabel('实现时间').fill('2026-12-01T15:30')
-  await button(page, '创建需求').click()
-  await button(page, '需求列表').click()
+  const add = async (title: string, created: string, completed?: string) => {
+    await button(page, '新建需求').click()
+    await dialog.getByLabel('需求名称').fill(title)
+    await dialog.getByLabel('添加时间').fill(created)
+    await expect(dialog.getByLabel('实现时间')).toBeDisabled()
+    if (completed) {
+      await dialog.getByLabel('实现状态').selectOption('已实现')
+      await dialog.getByLabel('实现时间').fill(completed)
+    }
+    await button(page, '创建需求').click()
+    await expect(dialog).toHaveCount(0)
+  }
+  await add('需求甲', '2026-11-01T10:00', '2026-12-02T23:59')
+  await add('需求乙', '2026-11-20T09:00', '2026-12-01T10:00')
+  await add('需求丙', '2026-12-01T08:00')
+  await page.reload()
   await expect(page.getByRole('columnheader', { name: '添加时间' })).toBeVisible()
   await expect(page.getByRole('columnheader', { name: '实现时间' })).toBeVisible()
-  await entry(page, '时间与图谱验收').click()
+  await entry(page, '需求甲').click()
   await expect(dialog.getByLabel('添加时间')).toHaveValue('2026-11-01T10:00')
-  await expect(dialog.getByLabel('实现时间')).toHaveValue('2026-12-01T15:30')
-  await button(page, '关闭').click()
+  await expect(dialog.getByLabel('实现时间')).toHaveValue('2026-12-02T23:59')
+  await dialog.getByLabel('添加时间').fill('2026-11-02T10:00')
+  await button(page, '保存修改').click()
+  await expect(dialog).toHaveCount(0)
+
+  await button(page, '分组与排序').click()
+  const sort = page.getByLabel('排序', { exact: true })
+  const titles = page.locator('.pool-table .item-title')
+  for (const [option, order] of [
+    ['created-asc', ['需求甲', '需求乙', '需求丙']],
+    ['created-desc', ['需求丙', '需求乙', '需求甲']],
+    ['completed-asc', ['需求乙', '需求甲', '需求丙']],
+    ['completed-desc', ['需求甲', '需求乙', '需求丙']],
+  ] as const) {
+    await sort.selectOption(option)
+    await expect(titles).toHaveText([...order])
+  }
+  await button(page, '收起').click()
+  await button(page, '筛选').click()
+  await page.getByLabel('添加时间起始日期').fill('2026-11-02')
+  await page.getByLabel('添加时间截止日期').fill('2026-11-30')
+  await expect(titles).toHaveText(['需求甲', '需求乙'])
+  await page.getByLabel('实现时间起始日期').fill('2026-12-02')
+  await page.getByLabel('实现时间截止日期').fill('2026-12-02')
+  await expect(titles).toHaveText(['需求甲'])
+  await page.getByLabel('实现时间截止日期').fill('2026-12-01')
+  await expect(page.getByRole('alert')).toHaveText('起始日期不能晚于截止日期')
+  await expect(titles).toHaveCount(0)
+  await page.getByLabel('实现时间截止日期').fill('2026-12-02')
+  await button(page, '收起').click()
   await button(page, '关系图谱').click()
-  await button(page, '全屏展示').click()
-  const graph = page.getByRole('region', { name: '全屏关系图谱' })
-  await expect(graph).toHaveClass(/graph-fullscreen/)
-  await expect(page.locator('.graph-chart')).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(page.locator('.graph-fullscreen')).toHaveCount(0)
-  await button(page, '全屏展示').click()
-  await button(page, '退出全屏').click()
-  await expect(page.locator('.graph-fullscreen')).toHaveCount(0)
+  await expect(page.locator('.react-flow__node')).toHaveCount(1)
+  await expect(page.getByRole('button', { name: '全屏展示' })).toHaveCount(0)
+  await button(page, '需求列表').click()
+  await expect(titles).toHaveText(['需求甲'])
+  await button(page, '清除筛选').click()
+  await expect(titles).toHaveCount(3)
+
+  await button(page, '从 GPT 导入').click()
+  await dialog.getByPlaceholder(/粘贴 GPT 返回的 JSON/).fill(
+    JSON.stringify({
+      title: '历史导入',
+      category: '自定义需求',
+      status: '已实现',
+      created: new Date('2026-10-01T09:00').toISOString(),
+      completed: new Date('2026-12-03T15:30').toISOString(),
+    }),
+  )
+  await button(page, '解析结果').click()
+  await expect(dialog.getByLabel('添加时间')).toHaveValue('2026-10-01T09:00')
+  await expect(dialog.getByLabel('实现时间')).toHaveValue('2026-12-03T15:30')
+  await dialog.getByLabel('实现时间').fill('2026-12-04T16:30')
+  await button(page, '确认入库（1）').click()
+  await expect(dialog).toHaveCount(0)
+  await entry(page, '历史导入').click()
+  await expect(dialog.getByLabel('实现时间')).toHaveValue('2026-12-04T16:30')
+  await expect(dialog.getByLabel('需求类型')).toHaveValue('自定义需求')
 })

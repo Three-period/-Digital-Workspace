@@ -30,15 +30,6 @@ export function prompt(data: Data, source: string, context: Item[], rules: boole
     'links 每项含 from、to、type、reason。只用本批 ref 或给定历史 id。type 取 ' +
       relations.join('/') +
       '。from 为父项、必备前置项或建议先做项。递进需解释对后项的帮助，不等于依赖。没有关联则返回空数组。',
-    '沿用当前会话和工作台已有分类，语义相近时复用。只有现有分类确实无法覆盖且用户确认必要时才建议新增；未知时留空，不为措辞差异新增分类。',
-    '当前分类资产：' +
-      JSON.stringify({
-        products: data.products,
-        categories: data.categories,
-        departments: data.departments,
-        roles: data.roles,
-        tags: data.tags,
-      }),
     '可选 created 为添加时间、completed 为实现时间，均使用含时区的 ISO 日期时间。只在用户明确提供时填写，completed 仅用于已实现需求，其他情况省略。',
     rules && data.instructions && '补充分析规则：' + data.instructions,
     context.length &&
@@ -54,13 +45,7 @@ export function prompt(data: Data, source: string, context: Item[], rules: boole
     .join('\n')
 }
 
-export type Draft = {
-  allowCategory?: boolean
-  ref: string
-  item: Item
-  selected: boolean
-  merge: string
-}
+export type Draft = { ref: string; item: Item; selected: boolean; merge: string }
 export type Batch = { rows: Draft[]; links: Relation[] }
 export const normalize = (s: string) => s.normalize('NFKC').toLowerCase().replace(/\s+/g, '')
 export const match = (a: Item, b: Item) =>
@@ -182,12 +167,8 @@ export function applyBatch(batch: Batch, data: Data): Data {
   const items = data.items.slice()
   const ids = new Map<string, string>()
   const targets = new Set<string>()
-  for (const { ref, item, selected, merge, allowCategory } of batch.rows) {
+  for (const { ref, item, selected, merge } of batch.rows) {
     if (!selected) continue
-    check(
-      merge || !item.category || data.categories.includes(item.category) || allowCategory,
-      '「' + item.category + '」是新需求类型，请改用已有类型或确认新增必要性',
-    )
     const id = merge || item.id || nextId(items)
     const old = items.find((x) => x.id === id)
     check(!(merge || item.id) || old, '原需求已被删除，请重新解析')

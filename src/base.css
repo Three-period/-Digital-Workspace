@@ -399,16 +399,3 @@ dialog::backdrop {
     margin: 0;
   }
 }
-
-.pool-nav {
-  display: grid;
-  gap: 4px;
-  padding: 2px 0 10px 20px;
-}
-.pool-nav button {
-  justify-content: flex-start;
-  border: 0;
-  background: transparent;
-  font-size: 13px;
-  color: #64718b;
-}

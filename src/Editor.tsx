@@ -13,13 +13,8 @@ import {
   type Relation,
 } from './model'
 import { nextId, priority, score, stamp, validate } from './core'
+import { localTime } from './time'
 import './editor.css'
-
-function toLocal(value: string) {
-  if (!value) return ''
-  const d = new Date(value)
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
-}
 
 type EditorProps = Props & { product?: string; id?: string; close: () => void }
 
@@ -198,7 +193,7 @@ export default function Editor({ data, id, product, save, close }: EditorProps) 
           添加时间
           <input
             type="datetime-local"
-            value={toLocal(draft.created)}
+            value={localTime(draft.created)}
             onChange={(e) =>
               amend({ created: e.target.value ? new Date(e.target.value).toISOString() : '' })
             }
@@ -209,7 +204,7 @@ export default function Editor({ data, id, product, save, close }: EditorProps) 
           <input
             type="datetime-local"
             disabled={draft.status !== '已实现'}
-            value={toLocal(draft.completed)}
+            value={localTime(draft.completed)}
             onChange={(e) =>
               amend({ completed: e.target.value ? new Date(e.target.value).toISOString() : '' })
             }
