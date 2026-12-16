@@ -457,3 +457,67 @@ test('图谱直接筛选后，保持筛选面板打开也能全屏', async ({ pa
   await page.keyboard.press('Escape')
   await expect(graph).toBeVisible()
 })
+
+test('思维导图布局、节点拖拽、筛选及刷新保留位置，重置不改变关系', async ({ page }) => {
+  const items = ['父项项目管控', '子项任务管理', '子项进度统计', '协同项工时统计'].map(
+    (title, index) => ({
+      ref: 'N' + index,
+      title,
+      category: '项目管控类',
+    }),
+  )
+  const links = [
+    { from: 'N0', to: 'N1', type: '父子', reason: '父子关系一' },
+    { from: 'N0', to: 'N2', type: '父子', reason: '父子关系二' },
+    { from: 'N1', to: 'N3', type: '协同', reason: '协同关系' },
+  ]
+  await page.goto('/#inbox=' + encodeURIComponent(JSON.stringify({ items, links })))
+  await button(page, '确认入库（4）').click()
+  await button(page, '关系图谱').click()
+  const node = (id: string) => page.locator('.react-flow__node[data-id="' + id + '"]')
+  const point = (id: string) =>
+    node(id).evaluate((el) => {
+      const matrix = new DOMMatrixReadOnly(getComputedStyle(el).transform)
+      return { x: matrix.m41, y: matrix.m42 }
+    })
+  await expect(node('R-001')).toBeVisible()
+  const parent = await point('R-001'),
+    child = await point('R-002')
+  const sibling = await point('R-003'),
+    partner = await point('R-004')
+  expect(parent.x).toBeLessThan(child.x)
+  expect(child.x).toBe(sibling.x)
+  expect(partner.x).toBe(child.x)
+  expect(partner.y).toBeGreaterThan(child.y)
+  await expect(page.locator('.react-flow__edge')).toHaveCount(3)
+  await button(page, '全览').click()
+  await expect(page.getByRole('region', { name: '全屏关系图谱' })).toBeVisible()
+  await expect(node('R-002')).toBeInViewport()
+  const rect = (await node('R-002').boundingBox())!
+  await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(rect.x + rect.width / 2 + 80, rect.y + rect.height / 2 + 85, { steps: 8 })
+  await page.mouse.up()
+  await expect.poll(() => point('R-002')).not.toEqual(child)
+  const moved = await point('R-002')
+  await expect(page.locator('.react-flow__edge')).toHaveCount(3)
+  await expect(button(page, '恢复自动布局')).toBeEnabled()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('region', { name: '关系图谱画布' })).toBeVisible()
+  expect(await point('R-002')).toEqual(moved)
+  await page.getByPlaceholder('搜索需求名称、编号、标签').fill('子项任务管理')
+  await expect(page.locator('.react-flow__node')).toHaveCount(1)
+  expect(await point('R-002')).toEqual(moved)
+  await page.reload()
+  await button(page, '关系图谱').click()
+  await expect(node('R-002')).toBeVisible()
+  expect(await point('R-002')).toEqual(moved)
+  await expect(page.locator('.react-flow__edge')).toHaveCount(3)
+  await button(page, '恢复自动布局').click()
+  await expect.poll(() => point('R-002')).toEqual(child)
+  await expect(button(page, '恢复自动布局')).toBeDisabled()
+  await expect(page.locator('.react-flow__edge')).toHaveCount(3)
+  await page.getByLabel('定位需求').selectOption('R-002')
+  await expect(page.getByText('父子关系一', { exact: true })).toBeVisible()
+  await expect(page.getByText('协同关系', { exact: true })).toBeVisible()
+})
