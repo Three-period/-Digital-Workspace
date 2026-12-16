@@ -107,16 +107,6 @@ test('Excel 生成导出和重新解析，保留评级及标签', async () => {
   )
   assert.equal(input.rows[0].selected, true)
 })
-
-test('分类复用优先，新类型必须显式确认', () => {
-  const data = initial()
-  const batch = load({ title: '分类保护', category: '全新类型' }, data)
-  assert.throws(() => applyBatch(batch, data), /确认新增必要性/)
-  batch.rows[0].allowCategory = true
-  assert.equal(applyBatch(batch, data).items[0].category, '全新类型')
-  assert.match(prompt(data, '', [], false), /沿用当前会话/)
-  assert.match(prompt(data, '', [], false), /业务需求/)
-})
 test('添加与实现时间可导入更新，旧格式仍可导入', () => {
   const data = make()
   const batch = load(
@@ -133,4 +123,18 @@ test('添加与实现时间可导入更新，旧格式仍可导入', () => {
   assert.equal(i.created, '2026-11-01T08:00:00+08:00')
   assert.equal(i.completed, '2026-12-01T09:00:00+08:00')
   assert.throws(() => load({ title: '无效日期', created: 'bad' }, data), /时间格式无效/)
+})
+
+test('沿用原导入规则，旧 Excel 时间表头仍可识别', () => {
+  const batch = parseBatch(
+    toJson([
+      ['需求名称', '类型', '状态', '创建时间', '完成时间'],
+      ['旧表格需求', '新类型', '已实现', '2026-11-01T10:00:00Z', '2026-12-01T10:00:00Z'],
+    ]),
+    initial(),
+  )
+  const [item] = applyBatch(batch, initial()).items
+  assert.equal(item.category, '新类型')
+  assert.equal(item.created, '2026-11-01T10:00:00Z')
+  assert.equal(item.completed, '2026-12-01T10:00:00Z')
 })

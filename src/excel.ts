@@ -64,7 +64,9 @@ export function toJson([headers = [], ...rows]: SheetData) {
   const names = headers.map((h) =>
     String(h ?? '')
       .trim()
-      .replace(/^标题$/, '需求名称'),
+      .replace(/^标题$/, '需求名称')
+      .replace(/^创建时间$/, '添加时间')
+      .replace(/^完成时间$/, '实现时间'),
   )
   if (!names.includes('需求名称')) throw Error('首行缺少「需求名称」，请使用导入模板')
   if (names.some((n, i) => n && names.indexOf(n) !== i)) throw Error('请移除重复表头')

@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect } from 'react'
+import { useMemo, useState } from 'react'
 import {
   Background,
   Controls,
@@ -11,7 +11,7 @@ import {
   type Node,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { Focus, Pencil, Maximize2, Minimize2 } from 'lucide-react'
+import { Focus, Pencil } from 'lucide-react'
 import { relations, type Item, type Props, type Relation } from './model'
 import './graph.css'
 
@@ -95,24 +95,6 @@ function connectors(links: Relation[]): Edge[] {
 
 function Canvas({ data, items, edit }: GraphProps) {
   const flow = useReactFlow()
-  const [full, setFull] = useState(false)
-  useEffect(() => {
-    if (!full) return
-    const previous = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    const escape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setFull(false)
-    }
-    window.addEventListener('keydown', escape)
-    return () => {
-      document.body.style.overflow = previous
-      window.removeEventListener('keydown', escape)
-    }
-  }, [full])
-  useEffect(() => {
-    const timer = setTimeout(() => void flow.fitView({ maxZoom: 1, padding: 0.18 }), 100)
-    return () => clearTimeout(timer)
-  }, [full, flow])
   const [type, setType] = useState('')
   const [selected, setSelected] = useState('')
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items])
@@ -130,10 +112,7 @@ function Canvas({ data, items, edit }: GraphProps) {
     else void flow.fitView({ maxZoom: 1, padding: 0.18, duration: 250 })
   }
   return (
-    <section
-      className={'panel demand-graph' + (full ? ' graph-fullscreen' : '')}
-      aria-label={full ? '全屏关系图谱' : '关系图谱画布'}
-    >
+    <section className="panel demand-graph">
       <div className="graph-bar">
         <strong>
           {items.length} 个需求 · {links.length} 条关系
@@ -163,10 +142,6 @@ function Canvas({ data, items, edit }: GraphProps) {
           <Focus size={15} />
           总览
         </button>
-        <button onClick={() => setFull(!full)}>
-          {full ? <Minimize2 /> : <Maximize2 />}
-          {full ? '退出全屏' : '全屏展示'}
-        </button>
       </div>
       <div className="graph-body">
         <div className="graph-chart">
@@ -192,16 +167,6 @@ function Canvas({ data, items, edit }: GraphProps) {
           {current ? (
             <>
               <strong>{current.title}</strong>
-              <p className="muted">
-                {current.id} · {current.level} · {current.status}
-              </p>
-              <p>{[current.product, current.module, current.category].filter(Boolean).join(' / ')}</p>
-              <p>{current.description || '暂无需求描述'}</p>
-              <p className="muted">
-                添加时间　{new Date(current.created).toLocaleDateString()}
-                <br />
-                实现时间　{current.completed ? new Date(current.completed).toLocaleDateString() : '—'}
-              </p>
               <button onClick={() => edit(current.id)}>
                 <Pencil size={14} />
                 编辑需求与关系
