@@ -30,3 +30,4 @@ test('按需求类型分组，同时保留父子上下文', () => {
   assert.ok(groups.some((group) => group.rows.some((row) => row.item.id === 'A' && row.context)))
   assert.ok(groups.some((group) => group.rows.some((row) => row.item.id === 'C')))
 })
+// Coverage: multi-parent display, contextual rows, and category grouping.
