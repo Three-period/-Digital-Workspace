@@ -23,7 +23,7 @@ export function hierarchyGroups(matchedItems: Item[], allItems: Item[], links: R
       const item = all.get(id)
       if (!item) return
       const next = new Set(path).add(id)
-      rows.push({ item, depth, context: !matched.has(id), key: id + '@' + ([...path].join('/') || 'root') })
+      rows.push({ item, depth, context: !scope.has(id), key: id + '@' + ([...path].join('/') || 'root') })
       for (const childId of orderedChildren(id)) if (scope.has(childId) || (includeChildrenOfMatchedParents && matched.has(id))) addTree(childId, depth + 1, next)
     }
     const roots = matchedItems.filter((item) => scope.has(item.id) && !(parents.get(item.id) || []).length && (children.get(item.id) || []).length)
@@ -33,7 +33,7 @@ export function hierarchyGroups(matchedItems: Item[], allItems: Item[], links: R
       if (parentIds.length) for (const parentId of parentIds) {
         const parent = all.get(parentId)
         if (!parent) continue
-        if (!rows.some((row) => row.item.id === parentId && row.depth === 0)) rows.push({ item: parent, depth: 0, context: !matched.has(parentId), key: parentId + '@context:' + item.id })
+        if (!rows.some((row) => row.item.id === parentId && row.depth === 0)) rows.push({ item: parent, depth: 0, context: !scope.has(parentId), key: parentId + '@context:' + item.id })
         const key = item.id + '@' + parentId
         if (!rows.some((row) => row.key === key)) rows.push({ item, depth: 1, context: false, key })
       }
