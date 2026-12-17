@@ -5,6 +5,8 @@ export type DisplayGroup = { key: string; title: string; rows: DisplayRow[] }
 export function hierarchyGroups(matchedItems: Item[], allItems: Item[], links: Relation[], mode: ListMode, includeChildrenOfMatchedParents = false): DisplayGroup[] {
   const all = new Map(allItems.map((item) => [item.id, item]))
   const matched = new Set(matchedItems.map((item) => item.id))
+  const order = new Map(matchedItems.map((item, index) => [item.id, index]))
+  const orderedChildren = (id: string) => (children.get(id) || []).slice().sort((a, b) => (order.get(a) ?? Number.MAX_SAFE_INTEGER) - (order.get(b) ?? Number.MAX_SAFE_INTEGER))
   const children = new Map<string, string[]>()
   const parents = new Map<string, string[]>()
   for (const link of links) if (link.type === '父子' && all.has(link.from) && all.has(link.to)) {
@@ -22,7 +24,7 @@ export function hierarchyGroups(matchedItems: Item[], allItems: Item[], links: R
       if (!item) return
       const next = new Set(path).add(id)
       rows.push({ item, depth, context: !matched.has(id), key: id + '@' + ([...path].join('/') || 'root') })
-      for (const childId of children.get(id) || []) if (scope.has(childId) || (includeChildrenOfMatchedParents && matched.has(id))) addTree(childId, depth + 1, next)
+      for (const childId of orderedChildren(id)) if (scope.has(childId) || (includeChildrenOfMatchedParents && matched.has(id))) addTree(childId, depth + 1, next)
     }
     const roots = matchedItems.filter((item) => scope.has(item.id) && !(parents.get(item.id) || []).length && (children.get(item.id) || []).length)
     for (const root of roots) addTree(root.id, 0, new Set())
