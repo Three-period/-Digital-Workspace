@@ -521,3 +521,41 @@ test('思维导图布局、节点拖拽、筛选及刷新保留位置，重置�
   await expect(page.getByText('父子关系一', { exact: true })).toBeVisible()
   await expect(page.getByText('协同关系', { exact: true })).toBeVisible()
 })
+
+test('需求列表层级、多视图、多父关系与父子筛选', async ({ page }) => {
+  const raw = JSON.stringify({
+    items: [
+      { ref: 'P1', title: '父需求甲', category: '业务需求' },
+      { ref: 'P2', title: '父需求乙', category: '技术需求' },
+      { ref: 'C1', title: '共享子需求', category: '产品需求' },
+      { ref: 'I1', title: '独立需求', category: '业务需求' },
+    ],
+    links: [
+      { from: 'P1', to: 'C1', type: '父子', reason: '父项甲拆解' },
+      { from: 'P2', to: 'C1', type: '父子', reason: '父项乙复用' },
+    ],
+  })
+  await page.goto('/#inbox=' + encodeURIComponent(raw))
+  await button(page, '确认入库（4）').click()
+  const rows = page.locator('.pool-table tbody tr[data-depth]')
+  await expect(rows).toHaveCount(5)
+  await expect(rows.filter({ hasText: '共享子需求' })).toHaveCount(2)
+  await expect(rows.filter({ hasText: '共享子需求' }).nth(0)).toHaveAttribute('data-depth', '1')
+  await button(page, '按需求类型').click()
+  await expect(page.locator('.pool-table tbody tr').filter({ hasText: '业务需求' }).first()).toBeVisible()
+  await expect(rows.filter({ hasText: '共享子需求' })).toHaveCount(1)
+  await button(page, '按父子关系').click()
+  await expect(page.getByRole('row', { name: /父子需求/ })).toBeVisible()
+  await button(page, '全部需求').click()
+  await button(page, '筛选').click()
+  await page.getByLabel('父子关系').selectOption('子需求')
+  await button(page, '收起').click()
+  await expect(rows.filter({ hasText: '共享子需求' })).toHaveCount(2)
+  await expect(rows.filter({ hasText: '父需求甲' }).first()).toHaveAttribute('data-context', 'true')
+  await expect(rows.filter({ hasText: '父需求乙' }).first()).toHaveAttribute('data-context', 'true')
+  await expect(rows.filter({ hasText: '父需求甲' }).first().locator('input[type=checkbox]')).toBeDisabled()
+  await rows.filter({ hasText: '共享子需求' }).first().getByRole('button', { name: '共享子需求' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByLabel('需求名称')).toHaveValue('共享子需求')
+  await button(page, '关闭').click()
+})
