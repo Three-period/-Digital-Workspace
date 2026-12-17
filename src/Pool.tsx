@@ -21,6 +21,7 @@ import { type Props, type Item, statuses, verdicts, levels } from './model'
 import { priority, score, stamp } from './core'
 import { activeRange, compareTime, emptyRange, inRange, validRange } from './time'
 import './pool.css'
+import { hierarchyGroups } from './hierarchy'
 const Plan = lazy(() => import('./Plan')),
   Graph = lazy(() => import('./Graph'))
 const columns = {
@@ -45,76 +46,6 @@ const noRanges = { created: emptyRange, completed: emptyRange }
 const statNames = ['全部需求', '待验证', '待实现', '已实现']
 const views = ['需求列表', '需求排期', '关系图谱']
 const listModes = ['全部需求', '按需求类型', '按父子关系'] as const
-type DisplayRow = { item: Item; depth: number; context: boolean; key: string }
-type DisplayGroup = { key: string; title: string; rows: DisplayRow[] }
-function hierarchyGroups(items: Item[], allItems: Item[], links: Props['data']['links'], mode: (typeof listModes)[number]): DisplayGroup[] {
-  const matched = new Map(items.map((item) => [item.id, item]))
-  const all = new Map(allItems.map((item) => [item.id, item]))
-  const children = new Map<string, string[]>()
-  const parents = new Map<string, string[]>()
-  for (const link of links) if (link.type === '父子') {
-    children.set(link.from, [...(children.get(link.from) || []), link.to])
-    parents.set(link.to, [...(parents.get(link.to) || []), link.from])
-  }
-  const categories = mode === '按需求类型'
-    ? [...new Set(items.map((item) => item.category || '未分类'))].sort((a, b) => a.localeCompare(b, 'zh'))
-    : ['']
-  const result: DisplayGroup[] = []
-  for (const category of categories) {
-    const scope = mode === '按需求类型' ? items.filter((item) => (item.category || '未分类') === category) : items
-    const scopeIds = new Set(scope.map((item) => item.id))
-    const rows: DisplayRow[] = []
-    const visited = new Set<string>()
-    const roots = allItems.filter((item) => (parents.get(item.id) || []).length === 0 && (children.get(item.id) || []).length > 0)
-    const addTree = (id: string, depth: number, path: Set<string>) => {
-      if (path.has(id)) return
-      const item = all.get(id)
-      if (!item) return
-      const childIds = children.get(id) || []
-      const relevantChildren = childIds.filter((childId) => {
-        const child = all.get(childId)
-        return child && (scopeIds.has(childId) || (mode === '按父子关系' && scopeIds.has(id)) || (mode === '全部需求' && scopeIds.has(id)) || (mode === '按需求类型' && scopeIds.has(childId)))
-      })
-      const ownMatch = scopeIds.has(id)
-      const descendantsMatch = childIds.some((childId) => scopeIds.has(childId))
-      if (!ownMatch && !descendantsMatch && !relevantChildren.length) return
-      rows.push({ item, depth, context: !matched.has(id), key: `${id}@${path.size ? [...path].join('/') : 'root'}` })
-      visited.add(id)
-      const nextPath = new Set(path).add(id)
-      for (const childId of relevantChildren) {
-        if (scopeIds.has(childId) || ownMatch) addTree(childId, depth + 1, nextPath)
-      }
-    }
-    for (const root of roots) addTree(root.id, 0, new Set())
-    // A child whose parent is filtered out still keeps its parent as contextual information.
-    for (const item of scope) {
-      if (visited.has(item.id)) continue
-      const parentIds = parents.get(item.id) || []
-      if (parentIds.length) {
-        for (const parentId of parentIds) {
-          const parent = all.get(parentId)
-          if (parent) {
-            rows.push({ item: parent, depth: 0, context: true, key: `${parentId}@context:${item.id}` })
-            rows.push({ item, depth: 1, context: false, key: `${item.id}@${parentId}` })
-          }
-        }
-        visited.add(item.id)
-      } else if (!(children.get(item.id) || []).length) {
-        rows.push({ item, depth: 0, context: false, key: item.id })
-        visited.add(item.id)
-      }
-    }
-    if (mode === '按父子关系') {
-      const kind = (item: Item) => (parents.has(item.id) ? '子需求' : children.has(item.id) ? '父需求' : '独立需求')
-      const buckets = ['父需求', '子需求', '独立需求']
-      for (const bucket of buckets) {
-        const bucketRows = rows.filter((row) => kind(row.item) === bucket || (row.context && bucket === '父需求'))
-        if (bucketRows.length) result.push({ key: `${category}:${bucket}`, title: bucket, rows: bucketRows })
-      }
-    } else if (rows.length) result.push({ key: category || 'all', title: category, rows })
-  }
-  return result
-}
 function Empty({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="empty">
@@ -289,7 +220,7 @@ export default function Pool({
   }
   const head = Object.entries(columns).filter(([k]) => shown.includes(k as Col))
   const displayGroups = listMode === '全部需求' || listMode === '按需求类型' || listMode === '按父子关系'
-    ? hierarchyGroups(items, source, data.links, listMode)
+    ? hierarchyGroups(items, source, data.links, listMode, filters.relation === '父需求')
     : [...grouped].map(([g, rows]) => ({ key: g, title: g, rows: rows.map((item) => ({ item, depth: 0, context: false, key: item.id })) }))
   return (
     <div className="pool">
@@ -562,7 +493,7 @@ export default function Pool({
                       </td>
                       <td className={depth ? 'requirement-child' : undefined}>
                         <button className="item-title" onClick={() => edit(i.id)}>
-                          {depth > 0 ? <span className="hierarchy-indent" aria-hidden="true">└─</span> : null}{i.title}
+                          {i.title}
                         </button>
                         {context && <small className="context-label">关联上下文</small>}
                         <small>
