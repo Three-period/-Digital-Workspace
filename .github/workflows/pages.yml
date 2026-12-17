@@ -1,7 +1,7 @@
 name: Verify and publish workspace
 on:
   push:
-    branches: [main, feature/workspace-v1]
+    branches: [main, feature/workspace-v1, feature/pool-hierarchy-views]
     paths: [src/**, tests/**, index.html, package*.json, vite.config.ts]
   workflow_dispatch:
 permissions:
@@ -27,6 +27,7 @@ jobs:
         with:
           path: dist
   publish:
+    if: github.ref == 'refs/heads/main'
     needs: verify
     environment:
       name: github-pages
