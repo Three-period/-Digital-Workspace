@@ -44,6 +44,77 @@ const timeFields = ['created', 'completed'] as const
 const noRanges = { created: emptyRange, completed: emptyRange }
 const statNames = ['全部需求', '待验证', '待实现', '已实现']
 const views = ['需求列表', '需求排期', '关系图谱']
+const listModes = ['全部需求', '按需求类型', '按父子关系'] as const
+type DisplayRow = { item: Item; depth: number; context: boolean; key: string }
+type DisplayGroup = { key: string; title: string; rows: DisplayRow[] }
+function hierarchyGroups(items: Item[], allItems: Item[], links: Props['data']['links'], mode: (typeof listModes)[number]): DisplayGroup[] {
+  const matched = new Map(items.map((item) => [item.id, item]))
+  const all = new Map(allItems.map((item) => [item.id, item]))
+  const children = new Map<string, string[]>()
+  const parents = new Map<string, string[]>()
+  for (const link of links) if (link.type === '父子') {
+    children.set(link.from, [...(children.get(link.from) || []), link.to])
+    parents.set(link.to, [...(parents.get(link.to) || []), link.from])
+  }
+  const categories = mode === '按需求类型'
+    ? [...new Set(items.map((item) => item.category || '未分类'))].sort((a, b) => a.localeCompare(b, 'zh'))
+    : ['']
+  const result: DisplayGroup[] = []
+  for (const category of categories) {
+    const scope = mode === '按需求类型' ? items.filter((item) => (item.category || '未分类') === category) : items
+    const scopeIds = new Set(scope.map((item) => item.id))
+    const rows: DisplayRow[] = []
+    const visited = new Set<string>()
+    const roots = allItems.filter((item) => (parents.get(item.id) || []).length === 0 && (children.get(item.id) || []).length > 0)
+    const addTree = (id: string, depth: number, path: Set<string>) => {
+      if (path.has(id)) return
+      const item = all.get(id)
+      if (!item) return
+      const childIds = children.get(id) || []
+      const relevantChildren = childIds.filter((childId) => {
+        const child = all.get(childId)
+        return child && (scopeIds.has(childId) || (mode === '按父子关系' && scopeIds.has(id)) || (mode === '全部需求' && scopeIds.has(id)) || (mode === '按需求类型' && scopeIds.has(childId)))
+      })
+      const ownMatch = scopeIds.has(id)
+      const descendantsMatch = childIds.some((childId) => scopeIds.has(childId))
+      if (!ownMatch && !descendantsMatch && !relevantChildren.length) return
+      rows.push({ item, depth, context: !matched.has(id), key: `${id}@${path.size ? [...path].join('/') : 'root'}` })
+      visited.add(id)
+      const nextPath = new Set(path).add(id)
+      for (const childId of relevantChildren) {
+        if (scopeIds.has(childId) || ownMatch) addTree(childId, depth + 1, nextPath)
+      }
+    }
+    for (const root of roots) addTree(root.id, 0, new Set())
+    // A child whose parent is filtered out still keeps its parent as contextual information.
+    for (const item of scope) {
+      if (visited.has(item.id)) continue
+      const parentIds = parents.get(item.id) || []
+      if (parentIds.length) {
+        for (const parentId of parentIds) {
+          const parent = all.get(parentId)
+          if (parent) {
+            rows.push({ item: parent, depth: 0, context: true, key: `${parentId}@context:${item.id}` })
+            rows.push({ item, depth: 1, context: false, key: `${item.id}@${parentId}` })
+          }
+        }
+        visited.add(item.id)
+      } else if (!(children.get(item.id) || []).length) {
+        rows.push({ item, depth: 0, context: false, key: item.id })
+        visited.add(item.id)
+      }
+    }
+    if (mode === '按父子关系') {
+      const kind = (item: Item) => (parents.has(item.id) ? '子需求' : children.has(item.id) ? '父需求' : '独立需求')
+      const buckets = ['父需求', '子需求', '独立需求']
+      for (const bucket of buckets) {
+        const bucketRows = rows.filter((row) => kind(row.item) === bucket || (row.context && bucket === '父需求'))
+        if (bucketRows.length) result.push({ key: `${category}:${bucket}`, title: bucket, rows: bucketRows })
+      }
+    } else if (rows.length) result.push({ key: category || 'all', title: category, rows })
+  }
+  return result
+}
 function Empty({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="empty">
@@ -110,6 +181,7 @@ export default function Pool({
 }) {
   const { data, edit, save } = props
   const [view, setView] = useState(0),
+    [listMode, setListMode] = useState<(typeof listModes)[number]>('全部需求'),
     [stat, setStat] = useState(0),
     [query, setQuery] = useState(''),
     [menu, setMenu] = useState(''),
@@ -147,12 +219,15 @@ export default function Pool({
     tags: data.tags,
   }
   const active = Object.entries(filters).filter(([, v]) => v)
+  const parentIds = new Set(data.links.filter((link) => link.type === '父子').map((link) => link.from))
+  const childIds = new Set(data.links.filter((link) => link.type === '父子').map((link) => link.to))
+  const relationship = (item: Item) => parentIds.has(item.id) && childIds.has(item.id) ? '父需求、子需求' : parentIds.has(item.id) ? '父需求' : childIds.has(item.id) ? '子需求' : '独立需求'
   const activeTimes = timeFields.filter((k) => activeRange(ranges[k]))
   const filterCount = active.length + activeTimes.length
   const items = stats[stat].filter(
     (i) =>
       activeTimes.every((k) => inRange(i[k], ranges[k])) &&
-      active.every(([k, v]) => (k === 'tags' ? i.tags.includes(v) : value(i, k) === v)) &&
+      active.every(([k, v]) => k === 'relation' ? (v === '父需求' ? parentIds.has(i.id) : v === '子需求' ? childIds.has(i.id) : v === '独立需求' ? !parentIds.has(i.id) && !childIds.has(i.id) : relationship(i) === v) : k === 'tags' ? i.tags.includes(v) : value(i, k) === v) &&
       [i.id, i.title, i.description, i.original, i.product, i.module, ...i.tags]
         .join(' ')
         .toLowerCase()
@@ -213,6 +288,9 @@ export default function Pool({
     }
   }
   const head = Object.entries(columns).filter(([k]) => shown.includes(k as Col))
+  const displayGroups = listMode === '全部需求' || listMode === '按需求类型' || listMode === '按父子关系'
+    ? hierarchyGroups(items, source, data.links, listMode)
+    : [...grouped].map(([g, rows]) => ({ key: g, title: g, rows: rows.map((item) => ({ item, depth: 0, context: false, key: item.id })) }))
   return (
     <div className="pool">
       <div className="pool-heading">
@@ -272,6 +350,11 @@ export default function Pool({
             </button>
           ))}
         </div>
+        {!view && (
+          <div className="list-modes" role="group" aria-label="需求列表视图">
+            {listModes.map((mode) => <button key={mode} aria-pressed={listMode === mode} onClick={() => setListMode(mode)}>{mode}</button>)}
+          </div>
+        )}
         <div className="tools">
           <label className="search">
             <Search />
@@ -307,9 +390,16 @@ export default function Pool({
           <div className="tooloptions">
             {menu === '过滤' ? (
               <>
+                <label>
+                  父子关系
+                  <select value={filters.relation || ''} onChange={(e) => setFilters({ ...filters, relation: e.target.value })}>
+                    <option value="">全部</option>
+                    {['父需求', '子需求', '独立需求'].map((option) => <option key={option}>{option}</option>)}
+                  </select>
+                </label>
                 {Object.entries(options).map(([k, opts]) => (
                   <label key={k}>
-                    {columns[k as Col] || '模块'}
+                    {k === 'relation' ? '父子关系' : columns[k as Col] || '模块'}
                     <select
                       value={filters[k] || ''}
                       onChange={(e) => setFilters({ ...filters, [k]: e.target.value })}
@@ -399,7 +489,7 @@ export default function Pool({
           <div className="tooloptions">
             {active.map(([k, v]) => (
               <button className="chip" key={k} onClick={() => setFilters({ ...filters, [k]: '' })}>
-                {v}
+                {k === 'relation' ? `父子关系：${v}` : v}
                 <X />
               </button>
             ))}
@@ -448,31 +538,33 @@ export default function Pool({
                   ))}
                 </tr>
               </thead>
-              {[...grouped].map(([g, rows]) => (
-                <tbody key={g}>
-                  {g && (
+              {displayGroups.map((g) => (
+                <tbody key={g.key}>
+                  {g.title && (
                     <tr>
                       <th colSpan={head.length + 2}>
-                        {g}　{rows.length}
+                        {g.title}　{g.rows.length}
                       </th>
                     </tr>
                   )}
-                  {rows.map((i) => (
-                    <tr key={i.id}>
+                  {g.rows.map(({ item: i, depth, context, key }) => (
+                    <tr key={key} data-context={context || undefined} data-depth={depth}>
                       <td>
                         <input
                           aria-label={'选择 ' + i.id}
                           type="checkbox"
+                          disabled={context}
                           checked={ids.includes(i.id)}
                           onChange={(e) =>
                             setIds(e.target.checked ? [...ids, i.id] : ids.filter((v) => v !== i.id))
                           }
                         />
                       </td>
-                      <td>
+                      <td className={depth ? 'requirement-child' : undefined}>
                         <button className="item-title" onClick={() => edit(i.id)}>
-                          {i.title}
+                          {depth > 0 ? <span className="hierarchy-indent" aria-hidden="true">└─</span> : null}{i.title}
                         </button>
+                        {context && <small className="context-label">关联上下文</small>}
                         <small>
                           {i.id}　{i.level} {i.module}
                         </small>
@@ -510,7 +602,7 @@ export default function Pool({
             </Empty>
           )
         ) : (
-          view === 0 && <div className="count">共 {items.length} 条需求</div>
+          view === 0 && <div className="count">共 {items.length} 条唯一需求{displayGroups.some((g) => g.rows.length > items.length) ? ' · 层级展示含关联重复项' : ''}</div>
         )}
       </div>
       {items.length > 0 && view === 1 && <Plan {...props} items={items} />}
