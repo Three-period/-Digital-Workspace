@@ -312,3 +312,5 @@ button.chip {
 .date-range [role='alert'] {
   color: #b42318;
 }
+
+.list-modes{display:flex;gap:8px;padding:12px 20px 0;flex-wrap:wrap}.list-modes button{min-height:32px;padding:0 12px;border:1px solid var(--line);border-radius:7px;background:#fff;color:#64718b;font-size:13px}.list-modes button[aria-pressed='true']{color:var(--blue);background:#f1f5ff;border-color:#ccd9ff;font-weight:600}.pool-table td.requirement-child{padding-left:calc(14px + 2ch)}.pool-table tr[data-context='true'] td{background:#fafbfe;color:#8490a5}.pool-table .context-label{display:inline-block;margin-left:8px;color:#8994a9;font-size:11px}@media(max-width:740px){.list-modes{padding:10px 12px 0;gap:6px}.list-modes button{padding-inline:9px}}
