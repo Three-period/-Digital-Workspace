@@ -39,8 +39,9 @@ test('更新需要勾选且保留未提供字段', () => {
   assert.equal(item.id, id)
   assert.equal(item.title, 'A')
   assert.ok(item.completed)
-  assert.equal(data.items[0].status, '未排期')
+  assert.equal(data.items[0].status, '待排期')
 })
+test('旧状态导入时兼容迁移为待排期', () => { const batch = load({ title: '旧状态需求', status: '已搁置' }); assert.equal(batch.rows[0].item.status, '待排期') })
 test('同名需求只合并反馈与标签', () => {
   const data = make()
   const batch = load({ title: ' ａ ', tags: ['x', 'y'], original: '反馈' }, data)
