@@ -191,7 +191,7 @@ export default function Pool({
     setFilters({})
     setRanges(noRanges)
     setQuery('')
-    setStat(0)
+    setStat(2)
     setMenu('')
     setIds([])
   }
