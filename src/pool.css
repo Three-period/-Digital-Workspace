@@ -19,7 +19,7 @@
 }
 .stats {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 16px;
 }
 .stats button {
@@ -46,17 +46,21 @@
   height: 44px;
   border-radius: 13px;
 }
-.stats button:nth-child(2) span {
+.stats button:nth-child(1) span {
   background: #fff4df;
   color: #df8b1a;
 }
-.stats button:nth-child(3) span {
+.stats button:nth-child(2) span {
   background: #f0edff;
   color: #805de0;
 }
 .stats button:nth-child(4) span {
   background: #e3f8f0;
   color: #10a67c;
+}
+.stats button:nth-child(5) span {
+  background: #eaf5ff;
+  color: #2780bd;
 }
 .stats svg {
   height: 22px;
@@ -217,6 +221,7 @@ button.chip {
   color: #ca3b49;
 }
 [data-badge='待验证'],
+[data-badge='待排期'],
 [data-badge='P1'] {
   background: #fff4de;
   color: #b2680c;
@@ -256,6 +261,7 @@ button.chip {
   .tools {
     gap: 7px;
   }
+  .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .tools button {
     padding-inline: 9px;
   }

@@ -107,7 +107,6 @@ export default function Report({ data, edit }: Props) {
   const count = m.valid.length
   const grade = (i: Item) => priority(i, data.rule) || '待评估'
   const pending = m.open
-    .filter((i) => i.status !== '已搁置')
     .sort(
       (a, b) =>
         grade(a).localeCompare(grade(b), 'en') ||
@@ -121,7 +120,7 @@ export default function Report({ data, edit }: Props) {
       m.done.length,
       '完成率 ' + (count ? ((m.done.length * 100) / count).toFixed(1) + '%' : '—'),
     ],
-    ['未完成', m.open.length, '含搁置 ' + m.open.filter((i) => i.status === '已搁置').length + ' 项'],
+    ['未完成', m.open.length, '含待排期 ' + m.open.filter((i) => i.status === '待排期').length + ' 项'],
     ['本期新增', m.added, range.label],
     ['本期交付', m.delivered.length, range.label],
   ]
@@ -146,7 +145,7 @@ export default function Report({ data, edit }: Props) {
     <section className="panel">
       <h2>
         {done ? '本期交付成果' : '下一步重点'}{' '}
-        <small>{done ? range.label : '未搁置 · 优先级前五'}</small>
+        <small>{done ? range.label : '待推进 · 优先级前五'}</small>
       </h2>
       {items.length ? (
         <div className="rp-list">

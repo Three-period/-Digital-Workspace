@@ -134,7 +134,7 @@ test('回传链接需人工确认，核对后可按人天排期并查看关系�
   await page.getByLabel('周期总人天').fill('3')
   await button(page, '确认排入 1 项').click()
   await expect(page.getByRole('row').filter({ hasText: '整理字段' })).toContainText('第一期')
-  await expect(page.getByRole('row').filter({ hasText: '汇总报告' })).toContainText('未排期')
+  await expect(page.getByRole('row').filter({ hasText: '汇总报告' })).toContainText('待排期')
   await button(page, '关系图谱').click()
   await expect(page.locator('.react-flow__node')).toHaveCount(2)
   await expect(page.locator('.react-flow__edge')).toHaveCount(1)
@@ -144,9 +144,9 @@ test('原布局、时间新增与编辑、双时间范围筛选、正反排序',
   await page.goto('/')
   const main = page.getByRole('main')
   await expect(main.getByRole('heading', { name: '需求池', exact: true })).toBeVisible()
-  for (const name of ['全部需求', '待验证', '待实现', '已实现']) {
-    await expect(main.getByRole('button', { name: new RegExp('^' + name + ' 0$') })).toBeVisible()
-  }
+  const stats = main.locator('.stats button')
+  await expect(stats).toHaveText(['待排期0', '待实现0', '全部需求0', '已实现0', '实现中0'])
+  await expect(stats.nth(2)).toHaveAttribute('aria-pressed', 'true')
   const dialog = page.getByRole('dialog')
   const add = async (title: string, created: string, completed?: string) => {
     await button(page, '新建需求').click()

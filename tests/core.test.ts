@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { initial, blank, defaultRule } from '../src/model'
-import { score, priority, validate, stamp, collect } from '../src/core'
+import { score, priority, validate, stamp, collect, migrateLegacyStatuses } from '../src/core'
 test('默认权重，手工覆盖与缺失值', () => {
   const a = blank()
   assert.equal(score(a, defaultRule), null)
@@ -27,4 +27,18 @@ test('备份拒绝不完整对象与循环，字典增量收集', () => {
     }),
   )
   assert.throws(() => validate({ ...d, items: [blank()] }))
+})
+
+test('旧状态自动迁移为待排期，其他状态与关联不变', () => {
+  const d = initial()
+  d.items = ['A', 'B', 'C'].map((id) => stamp({ ...blank(), id, title: id }))
+  d.items[0].status = '已搁置' as never
+  d.items[1].status = '未排期' as never
+  d.items[2].status = '实现中'
+  d.links = [{ from: 'A', to: 'C', type: '递进', reason: '先后关系' }]
+  const migrated = migrateLegacyStatuses(d)
+  assert.deepEqual(migrated.items.map((i) => i.status), ['待排期', '待排期', '实现中'])
+  assert.deepEqual(migrated.links, d.links)
+  assert.equal(migrateLegacyStatuses(migrated), migrated)
+  validate(migrated)
 })

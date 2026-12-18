@@ -105,7 +105,7 @@ function parseRow(v: unknown, i: number, data: Data): Draft {
     )
     item.effort = v.effort
   }
-  if ('status' in v) item.status = one(v.status, statuses)
+  if ('status' in v) item.status = one(['未排期', '已搁置'].includes(String(v.status)) ? '待排期' : v.status, statuses)
   if ('level' in v) item.level = one(v.level, levels)
   if ('verdict' in v) item.verdict = one(v.verdict, verdicts)
   if ('ratings' in v) {

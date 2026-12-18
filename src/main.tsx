@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 import { type Data, type Props } from './model'
 import { commit, load, download } from './store'
-import { validate } from './core'
+import { validate, migrateLegacyStatuses } from './core'
 import './base.css'
 import Pool from './Pool'
 const Editor = lazy(() => import('./Editor')),
@@ -144,7 +144,7 @@ function App() {
   async function restore(f?: File) {
     if (!f) return
     try {
-      const incoming = JSON.parse(await f.text())
+      const incoming = migrateLegacyStatuses(JSON.parse(await f.text()))
       validate(incoming)
       setPending(incoming)
       setModal('恢复备份')
