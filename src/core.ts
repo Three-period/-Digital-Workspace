@@ -147,6 +147,21 @@ export function validate(d: Data) {
     edges.forEach((_, id) => visit(id))
   }
 }
+export function migrateLegacyStatuses(source: Data): Data {
+  const needsMigration = source.items.some((item) =>
+    ['未排期', '已搁置'].includes(item.status as string),
+  )
+  if (!needsMigration) return source
+  return {
+    ...source,
+    items: source.items.map((item) =>
+      ['未排期', '已搁置'].includes(item.status as string)
+        ? { ...item, status: '待排期' as const, completed: '' }
+        : item,
+    ),
+  }
+}
+
 export function collect(source: Data): Data {
   const d = structuredClone(source)
   function add(arr: string[], value: string) {
