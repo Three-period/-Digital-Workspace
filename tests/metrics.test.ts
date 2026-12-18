@@ -24,7 +24,7 @@ test('跨年交付计入本季，新增按创建时间统计', () => {
       created: new Date(2025, 11, 31).toISOString(),
       completed: now.toISOString(),
     }),
-    item('2', { status: '已搁置' }),
+    item('2', { status: '待排期' }),
     item('3', { verdict: '待验证' }),
     item('4', { verdict: '无效' }),
   ]
