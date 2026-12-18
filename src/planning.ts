@@ -22,7 +22,7 @@ export function recommend(data: Data, items: Item[]): Row[] {
     note:
       item.verdict !== '有效'
         ? item.verdict
-        : item.status === '未排期' || item.status === '待实现'
+        : item.status === '待排期' || item.status === '待实现'
           ? ''
           : item.status,
   }))
@@ -60,7 +60,7 @@ export function recommend(data: Data, items: Item[]): Row[] {
 
 export function previewCycle(data: Data, rows: Row[], cycle: string, capacity: number) {
   const scheduled = data.items.filter(
-    (i) => i.cycle === cycle && i.verdict === '有效' && i.status !== '已搁置',
+    (i) => i.cycle === cycle && i.verdict === '有效',
   )
   const prior = new Set(scheduled.map((i) => i.id))
   const booked = scheduled.reduce((sum, i) => sum + i.effort, 0)
