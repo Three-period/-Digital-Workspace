@@ -145,8 +145,8 @@ test('原布局、时间新增与编辑、双时间范围筛选、正反排序',
   const main = page.getByRole('main')
   await expect(main.getByRole('heading', { name: '需求池', exact: true })).toBeVisible()
   const stats = main.locator('.stats button')
-  await expect(stats).toHaveText(['待排期0', '待实现0', '全部需求0', '已实现0', '实现中0'])
-  await expect(stats.nth(2)).toHaveAttribute('aria-pressed', 'true')
+  await expect(stats).toHaveText(['全部需求0', '实现中0', '已实现0', '待实现0', '待排期0'])
+  await expect(stats.first()).toHaveAttribute('aria-pressed', 'true')
   const dialog = page.getByRole('dialog')
   const add = async (title: string, created: string, completed?: string) => {
     await button(page, '新建需求').click()

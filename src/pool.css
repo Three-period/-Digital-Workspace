@@ -46,19 +46,19 @@
   height: 44px;
   border-radius: 13px;
 }
-.stats button:nth-child(1) span {
+.stats button[data-stat='待排期'] span {
   background: #fff4df;
   color: #df8b1a;
 }
-.stats button:nth-child(2) span {
+.stats button[data-stat='待实现'] span {
   background: #f0edff;
   color: #805de0;
 }
-.stats button:nth-child(4) span {
+.stats button[data-stat='已实现'] span {
   background: #e3f8f0;
   color: #10a67c;
 }
-.stats button:nth-child(5) span {
+.stats button[data-stat='实现中'] span {
   background: #eaf5ff;
   color: #2780bd;
 }

@@ -44,7 +44,13 @@ const columns = {
 type Col = keyof typeof columns
 const timeFields = ['created', 'completed'] as const
 const noRanges = { created: emptyRange, completed: emptyRange }
-const statNames = ['待排期', '待实现', '全部需求', '已实现', '实现中']
+const statCards = [
+  ['全部需求', Layers],
+  ['实现中', Timer],
+  ['已实现', CheckCircle2],
+  ['待实现', ClipboardList],
+  ['待排期', CalendarClock],
+] as const
 const views = ['需求列表', '需求排期', '关系图谱']
 const listModes = ['全部需求', '按需求类型', '按父子关系'] as const
 function Empty({ title, children }: { title: string; children: ReactNode }) {
@@ -114,7 +120,7 @@ export default function Pool({
   const { data, edit, save } = props
   const [view, setView] = useState(0),
     [listMode, setListMode] = useState<(typeof listModes)[number]>('全部需求'),
-    [stat, setStat] = useState(2),
+    [stat, setStat] = useState<(typeof statCards)[number][0]>('全部需求'),
     [query, setQuery] = useState(''),
     [menu, setMenu] = useState(''),
     [filters, setFilters] = useState<Record<string, string>>({}),
@@ -124,13 +130,11 @@ export default function Pool({
     [shown, setShown] = useState<Col[]>([...(Object.keys(columns) as Col[]).slice(0, 6), ...timeFields]),
     [ids, setIds] = useState<string[]>([])
   const source = data.items.filter((i) => !product || product === i.product)
-  const stats = [
-    source.filter((i) => i.status === '待排期'),
-    source.filter((i) => i.status === '待实现'),
-    source,
-    source.filter((i) => i.status === '已实现'),
-    source.filter((i) => i.status === '实现中'),
-  ]
+  const stats = statCards.map(([name, Icon]) => ({
+    name,
+    Icon,
+    count: name === '全部需求' ? source.length : source.filter((i) => i.status === name).length,
+  }))
   function value(i: Item, k: string): string {
     if (k === 'priority') return priority(i, data.rule) || '待评估'
     if (k === 'score') return String(score(i, data.rule) ?? '—')
@@ -157,8 +161,9 @@ export default function Pool({
   const relationship = (item: Item) => parentIds.has(item.id) && childIds.has(item.id) ? '父需求、子需求' : parentIds.has(item.id) ? '父需求' : childIds.has(item.id) ? '子需求' : '独立需求'
   const activeTimes = timeFields.filter((k) => activeRange(ranges[k]))
   const filterCount = active.length + activeTimes.length
-  const items = stats[stat].filter(
+  const items = source.filter(
     (i) =>
+      (stat === '全部需求' || i.status === stat) &&
       activeTimes.every((k) => inRange(i[k], ranges[k])) &&
       active.every(([k, v]) => k === 'relation' ? (v === '父需求' ? parentIds.has(i.id) : v === '子需求' ? childIds.has(i.id) : v === '独立需求' ? !parentIds.has(i.id) && !childIds.has(i.id) : relationship(i) === v) : k === 'tags' ? i.tags.includes(v) : value(i, k) === v) &&
       [i.id, i.title, i.description, i.original, i.product, i.module, ...i.tags]
@@ -191,7 +196,7 @@ export default function Pool({
     setFilters({})
     setRanges(noRanges)
     setQuery('')
-    setStat(2)
+    setStat('全部需求')
     setMenu('')
     setIds([])
   }
@@ -247,12 +252,13 @@ export default function Pool({
         </div>
       </div>
       <div className="stats">
-        {[CalendarClock, ClipboardList, Layers, CheckCircle2, Timer].map((Icon, n) => (
+        {stats.map(({ name, Icon, count }) => (
           <button
-            key={n}
-            aria-pressed={stat === n}
+            key={name}
+            data-stat={name}
+            aria-pressed={stat === name}
             onClick={() => {
-              setStat(n === 2 ? 2 : n === stat ? 2 : n)
+              setStat(name === stat ? '全部需求' : name)
               setIds([])
             }}
           >
@@ -260,8 +266,8 @@ export default function Pool({
               <Icon />
             </span>
             <div>
-              {statNames[n]}
-              <strong>{stats[n].length}</strong>
+              {name}
+              <strong>{count}</strong>
             </div>
           </button>
         ))}
