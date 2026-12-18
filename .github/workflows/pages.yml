@@ -2,7 +2,7 @@ name: Verify and publish workspace
 on:
   push:
     branches: [main, feature/workspace-v1, feature/pool-status-dashboard]
-    paths: [src/**, tests/**, index.html, package*.json, vite.config.ts]
+    paths: [src/**, tests/**, index.html, package*.json, vite.config.ts, .github/workflows/pages.yml]
   workflow_dispatch:
 permissions:
   contents: read
