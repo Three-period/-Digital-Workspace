@@ -221,6 +221,7 @@ button.chip {
   color: #ca3b49;
 }
 [data-badge='待验证'],
+[data-badge='待排期'],
 [data-badge='P1'] {
   background: #fff4de;
   color: #b2680c;
