@@ -1,4 +1,4 @@
-export const statuses = ['未排期', '待实现', '实现中', '已实现', '已搁置'] as const
+export const statuses = ['待排期', '待实现', '实现中', '已实现'] as const
 export const verdicts = ['待验证', '有效', '无效'] as const
 export const levels = ['L1', 'L2', 'L3'] as const
 export const relations = ['父子', '依赖', '递进', '协同', '重复', '冲突'] as const
@@ -85,7 +85,7 @@ export function blank(): Item {
     role: '',
     tags: [],
     level: 'L3',
-    status: '未排期',
+    status: '待排期',
     verdict: '待验证',
     original: '',
     description: '',
