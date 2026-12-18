@@ -13,6 +13,7 @@ import {
   FolderInput,
   Layers,
   Timer,
+  CalendarClock,
   CheckCircle2,
   ClipboardList,
   X,
@@ -43,7 +44,7 @@ const columns = {
 type Col = keyof typeof columns
 const timeFields = ['created', 'completed'] as const
 const noRanges = { created: emptyRange, completed: emptyRange }
-const statNames = ['全部需求', '待验证', '待实现', '已实现']
+const statNames = ['待排期', '待实现', '全部需求', '已实现', '实现中']
 const views = ['需求列表', '需求排期', '关系图谱']
 const listModes = ['全部需求', '按需求类型', '按父子关系'] as const
 function Empty({ title, children }: { title: string; children: ReactNode }) {
@@ -113,7 +114,7 @@ export default function Pool({
   const { data, edit, save } = props
   const [view, setView] = useState(0),
     [listMode, setListMode] = useState<(typeof listModes)[number]>('全部需求'),
-    [stat, setStat] = useState(0),
+    [stat, setStat] = useState(2),
     [query, setQuery] = useState(''),
     [menu, setMenu] = useState(''),
     [filters, setFilters] = useState<Record<string, string>>({}),
@@ -124,10 +125,11 @@ export default function Pool({
     [ids, setIds] = useState<string[]>([])
   const source = data.items.filter((i) => !product || product === i.product)
   const stats = [
-    source,
-    source.filter((i) => i.verdict === '待验证'),
+    source.filter((i) => i.status === '待排期'),
     source.filter((i) => i.status === '待实现'),
+    source,
     source.filter((i) => i.status === '已实现'),
+    source.filter((i) => i.status === '实现中'),
   ]
   function value(i: Item, k: string): string {
     if (k === 'priority') return priority(i, data.rule) || '待评估'
@@ -245,12 +247,12 @@ export default function Pool({
         </div>
       </div>
       <div className="stats">
-        {[Layers, Timer, ClipboardList, CheckCircle2].map((Icon, n) => (
+        {[CalendarClock, ClipboardList, Layers, CheckCircle2, Timer].map((Icon, n) => (
           <button
             key={n}
             aria-pressed={stat === n}
             onClick={() => {
-              setStat(n === stat ? 0 : n)
+              setStat(n === 2 ? 2 : n === stat ? 2 : n)
               setIds([])
             }}
           >
