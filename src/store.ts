@@ -1,16 +1,18 @@
 import Dexie, { type Table } from 'dexie'
 import { initial, type Data } from './model'
-import { validate, collect } from './core'
+import { validate, collect, migrateLegacyStatuses } from './core'
 const db = new Dexie('xuji-workspace-v1') as Dexie & { space: Table<Data, string> }
 db.version(1).stores({ space: '' })
 export async function load() {
-  return (await db.space.get('local')) ?? initial()
+  const data = (await db.space.get('local')) ?? initial()
+  const migrated = migrateLegacyStatuses(data)
+  return migrated === data ? data : commit(migrated)
 }
 export async function commit(data: Data) {
   validate(data)
   const next = collect(data)
   return db.transaction('rw', db.space, async () => {
-    if ((await load()).revision !== data.revision)
+    if (((await db.space.get('local')) ?? initial()).revision !== data.revision)
       throw new Error('其他标签页已更新，请先复制未保存内容，再刷新页面。')
     next.revision++
     await db.space.put(next, 'local')
