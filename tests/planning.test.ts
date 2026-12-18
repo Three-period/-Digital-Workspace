@@ -70,12 +70,12 @@ test('容量扣减周期内筛选外已安排人天，排除未知工时、依�
   assert.equal(previewCycle(data, rows, 'v1', 4).add.size, 0)
 })
 
-test('用户未评估、已安排或搁置的需求不自动加入新周期', () => {
+test('待排期可进入推荐，已安排和未评估需求不重复加入新周期', () => {
   const items = [
     item('A', { ratings: blank().ratings }),
     item('B', { cycle: 'v2' }),
-    item('C', { status: '已搁置' }),
+    item('C', { status: '待排期' }),
   ]
   const data = { ...initial(), items, links: [relation('B', 'A')] }
-  assert.equal(previewCycle(data, recommend(data, items), 'v1', 10).add.size, 0)
+  assert.deepEqual([...previewCycle(data, recommend(data, items), 'v1', 10).add], ['C'])
 })
